@@ -4,7 +4,6 @@
 import { PARTS, TRIALS, TRIAL_ORDER, GRAVITIES } from '../config.js';
 
 // Mini drawn icons for the part dock: one tiny inline SVG per part, so the
-// toolbar reads at a glance instead of as eight text pills.
 function partIcon(key) {
   const icons = {
     beam: '<svg viewBox="0 0 24 12" width="24" height="12"><rect x="1" y="3" width="22" height="6" fill="#b07a3e" stroke="#6a3e16"/><line x1="8" y1="3" x2="8" y2="9" stroke="#6a3e16"/><line x1="16" y1="3" x2="16" y2="9" stroke="#6a3e16"/></svg>',
@@ -46,8 +45,6 @@ export class Hud {
     this.root.append(this.side);
 
     // Bottom dock: two rows — parts with drawn icons and costs, then the
-    // controls (joint mode, forces, slow-mo, run/stop, reset, undo/redo,
-    // gravity). The CSS stacks the rows as a column flex.
     this.bar = el('div', 'hud-bar');
     const rowParts = el('div', 'hud-bar-row');
     this.partButtons = {};
@@ -121,6 +118,17 @@ export class Hud {
     }
     this.root.append(this.trialPicker);
   }
+  // The trial's live load for the telemetry pill (run mode): the thing
+  liveLoad(g) {
+    const id = g.trialId;
+    const find = (role) => g.world.bodies.find((b) => b.userData.role === role);
+    if (id === 'canyon') return `Load ${(g.scene.haulerMass / 1000).toFixed(1)} t · `;
+    if (id === 'trebuchet') {
+      const b = find('boulder');
+      if (b) return `Boulder ${Math.max(0, b.x + 30).toFixed(0)} m · `;
+    }
+    return '';
+  }
   toggleHelp() { this.help.classList.toggle('hud-hidden'); }
   refresh() {
     const g = this.game;
@@ -129,21 +137,25 @@ export class Hud {
     this.goal.textContent = trial.goal;
     this.status.textContent = g.mode === 'run' ? (g.paused ? 'PAUSED' : 'RUNNING') : 'BUILD';
     this.status.classList.toggle('hud-live', g.mode === 'run' && !g.paused);
+    // Hide the trial picker while a run is in progress: it frees ~15% of
+    this.trialPicker.classList.toggle('hud-hidden', g.mode === 'run');
     // Run Mode keeps the part buttons crisp (CSS .hud-running lifts the
     // disabled opacity from 0.4 to 0.85) instead of dimming the whole dock.
     this.bar.classList.toggle('hud-running', g.mode === 'run');
     // Parts/Joints count the whole live structure (player parts + dynamic
-    // scene props + the trial rig), not just the editor's build list: the
     // drop preset is a single keg, and "Parts 1 · Joints 0" reads as an
     // empty game even though the tower is an 8-block structure.
     const structParts = g.world.bodies.filter((b) => b.part !== 'terrain' && !b.isStatic).length;
     const structJoints = g.world.joints.length;
     this.budget.textContent = `Budget ${g.editor.spent}/${g.editor.budget()} · Parts ${structParts} · Joints ${structJoints}`;
-    // In build mode after a run that snapped joints, the telemetry pill
-    // narrates the break-and-improve loop: "Last run: N joints
-    // snapped — reinforce red nodes" instead of the stale quake
-    // countdown. The heatmap's red X marks sit on exactly those joints.
-    if (g.mode === 'build' && g.heatmap && g.heatmap.breaks.length > 0) {
+    // Live telemetry while a run is in progress: the trial's load, the
+    // "Score 0" (the goal score is 0 until the trial completes).
+    if (g.mode === 'run') {
+      let peak = 0;
+      for (const v of g.heatmap.stress.values()) peak = Math.max(peak, v);
+      const integrity = Math.round((1 - g.brokenJoints / Math.max(1, g.totalJoints)) * 100);
+      this.rating.textContent = `${this.liveLoad(g)}Peak Stress ${Math.round(peak * 100)}% · Integrity ${integrity}%`;
+    } else if (g.mode === 'build' && g.heatmap && g.heatmap.breaks.length > 0) {
       const n = g.heatmap.breaks.length;
       this.rating.textContent = `Last run: ${n} joint${n === 1 ? '' : 's'} snapped — reinforce red nodes`;
     } else {
@@ -151,7 +163,8 @@ export class Hud {
       this.rating.textContent = res.label ? `${res.label}  Score ${res.score}` : '';
     }
     for (const [key, b] of Object.entries(this.partButtons)) {
-      b.classList.toggle('hud-active', g.editor.selectedPart === key);
+      // No active-part highlight while RUNNING: it pulls the eye off the action.
+      b.classList.toggle('hud-active', g.mode !== 'run' && g.editor.selectedPart === key);
       b.disabled = g.editor.spent + PARTS[key].cost > g.editor.budget();
     }
     this.jointBtn.textContent = `Joint: ${g.editor.jointMode === 'pin' ? 'Pin' : 'Weld'}`;
