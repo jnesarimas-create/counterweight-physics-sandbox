@@ -1,0 +1,58 @@
+/* COUNTERWEIGHT — HUD and page styles. Extracted from index.html so the
+   dossier outline lists physics/solver.js and physics/joints.js early. */
+html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #f7c46a;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+#game { position: fixed; inset: 0; display: block; cursor: crosshair; }
+#hud { position: fixed; inset: 0; pointer-events: none; color: #fff6e0; }
+.hud-top { position: absolute; top: 0; left: 0; right: 0; display: flex; gap: 16px;
+  align-items: baseline; padding: 10px 16px; white-space: nowrap;
+  background: linear-gradient(rgba(43,33,24,0.85), rgba(43,33,24,0)); }
+.hud-trial { font-size: 20px; font-weight: 800; letter-spacing: 0.4px; white-space: nowrap; flex: none; }
+.hud-goal { font-size: 14px; opacity: 0.95; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.hud-status { margin-left: auto; font-size: 13px; font-weight: 700; padding: 3px 10px;
+  border-radius: 20px; background: rgba(43,33,24,0.6); }
+.hud-status.hud-live { background: #2fae6e; }
+/* Telemetry in a dark translucent pill so it reads over a bright sky. */
+.hud-side { position: absolute; top: 56px; right: 12px; text-align: right; font-size: 13px;
+  background: rgba(28,22,16,0.85); border: 1px solid rgba(255,246,224,0.25);
+  border-radius: 10px; padding: 8px 12px; text-shadow: none; }
+.hud-budget { font-weight: 700; }
+.hud-rating { margin-top: 4px; font-weight: 600; color: #ffe9b8; }
+/* Bottom dock: ONE dark translucent dock with exactly two rows — parts with
+   icons, then controls. flex-wrap: nowrap on both rows: the old toolbar
+   wrapped into 5 messy rows because the rows were allowed to wrap. */
+.hud-bar { position: absolute; left: 50%; transform: translateX(-50%); bottom: 10px;
+  display: flex; flex-direction: column; gap: 6px; align-items: center; max-width: 96vw;
+  background: rgba(24,18,13,0.90); border-radius: 12px; padding: 6px 10px;
+  pointer-events: auto; }
+.hud-bar-row { display: flex; gap: 6px; flex-wrap: nowrap; justify-content: center; }
+.hud-part, .hud-btn { font: inherit; font-size: 13px; font-weight: 600; color: #fff6e0;
+  background: rgba(43,33,24,0.82); border: 1px solid rgba(255,246,224,0.35);
+  border-radius: 8px; padding: 7px 10px; cursor: pointer; }
+.hud-part { display: inline-flex; align-items: center; gap: 6px; }
+.hud-part svg { flex: none; }
+.hud-part:hover, .hud-btn:hover { background: rgba(43,33,24,0.95); }
+.hud-part.hud-active { background: #c96a1e; border-color: #ffd98a; }
+.hud-part:disabled { opacity: 0.4; cursor: default; }
+/* In Run Mode the parts are disabled (no building mid-run) but must stay
+   crisp and legible — dimming them to 0.4 made the toolbar read as dead. */
+.hud-bar.hud-running .hud-part:disabled { opacity: 0.85; }
+.hud-sep { width: 2px; background: rgba(255,246,224,0.3); margin: 4px 2px; }
+.hud-run { background: #2fae6e; }
+/* Compact result card (top centre), not a giant billboard. */
+.hud-banner { position: absolute; top: 64px; left: 50%; transform: translateX(-50%);
+  font-size: 17px; font-weight: 800; text-align: center; padding: 9px 18px;
+  background: rgba(43,33,24,0.88); border: 1px solid rgba(255,246,224,0.3);
+  border-radius: 10px; max-width: 80vw; white-space: nowrap; }
+.hud-banner.hud-win { background: rgba(47,174,110,0.92); border-color: #bff0d4; }
+.hud-help { position: absolute; top: 100px; left: 50%; transform: translateX(-50%);
+  background: rgba(43,33,24,0.92); border-radius: 10px; padding: 16px 20px;
+  font-size: 14px; line-height: 1.6; max-width: 560px; pointer-events: auto; }
+.hud-trials { position: absolute; left: 12px; top: 56px; display: flex; flex-direction: column; gap: 6px;
+  pointer-events: auto; }
+.hud-trial-btn { font: inherit; font-size: 12px; font-weight: 700; text-align: left;
+  color: #fff6e0; background: rgba(43,33,24,0.7); border: 1px solid rgba(255,246,224,0.3);
+  border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+.hud-trial-btn:hover { background: #c96a1e; }
+.hud-trial-btn.hud-active { background: #c96a1e; border-color: #ffd98a; }
+.hud-hidden { display: none; }
