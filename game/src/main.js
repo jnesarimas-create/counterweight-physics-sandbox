@@ -388,7 +388,7 @@ export class Game {
     else { ctx.beginPath(); ctx.arc(0, 0, def.r, 0, 6.283); ctx.stroke(); }
     ctx.restore();
     // Snap indicator: when the ghost is near a joint node, a glowing brass
-    let snap = null, snapD = .9;
+    let snap = null, snapD = 2.1;
     for (const j of this.world.joints) {
       if (j.broken) continue;
       const pa = j.a.worldPoint(j.ax, j.ay);

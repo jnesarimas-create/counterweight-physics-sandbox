@@ -139,10 +139,10 @@ export function setupShot(game, params) {
     // The quake's splinter/dust bursts are stale now — clear them so the
     game.renderer.particles = [];
     game.renderer.rings = [];
-    // Ghost at (2,-12): projects into open grid beside the red X breaks.
+    // Ghost: left end anchored on (2,-12), girder projects right at 30 deg.
     game.editor.selectedPart = 'girder';
     game.editor.ghost.angle = .524;
-    game.editor.moveGhost(2, -12);
+    game.editor.moveGhost(3.73, -11);
     game.editor.ghost.valid = true;
   } else if (name === 'cover') {
     game.startRun();
