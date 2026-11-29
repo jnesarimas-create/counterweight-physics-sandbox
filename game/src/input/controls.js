@@ -15,8 +15,8 @@ export class Controls {
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
       const z = this.game.renderer.camera.zoom;
-      // Zoom is pixels per metre (24 at 1x); the wheel scales it 0.5x–2.5x.
-      this.game.renderer.camera.zoom = Math.max(WORLD.pixelsPerMetre * 0.5, Math.min(WORLD.pixelsPerMetre * 2.5, z * (e.deltaY < 0 ? 1.1 : 0.9)));
+      // Zoom is pixels per metre (24 at 1x); the wheel scales it .5x–2.5x.
+      this.game.renderer.camera.zoom = Math.max(WORLD.pixelsPerMetre * .5, Math.min(WORLD.pixelsPerMetre * 2.5, z * (e.deltaY < 0 ? 1.1 : .9)));
     }, { passive: false });
     window.addEventListener('keydown', (e) => this.onKey(e, true));
     window.addEventListener('keyup', (e) => this.onKey(e, false));
@@ -84,7 +84,6 @@ export class Controls {
     else if (/^[1-8]$/.test(k)) {
       // partKeys is already the array of part names; Object.keys() on it
       // would return the indices ('0'..'7'), selecting a part that does
-      // not exist and crashing the ghost/cost lookups.
       const part = g.partKeys[Number(k) - 1];
       if (part) g.selectPart(part);
     }
