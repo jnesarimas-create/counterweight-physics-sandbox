@@ -17,5 +17,5 @@ export class Rng {
   range(lo, hi) { return lo + (hi - lo) * this.next(); }
   int(lo, hi) { return lo + Math.floor(this.next() * (hi - lo + 1)); }
   pick(list) { return list[Math.floor(this.next() * list.length)]; }
-  sign() { return this.next() < 0.5 ? -1 : 1; }
+  sign() { return this.next() < .5 ? -1 : 1; }
 }
