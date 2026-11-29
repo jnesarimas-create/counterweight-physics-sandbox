@@ -27,6 +27,7 @@ export class Game {
     this.mode = 'build';
     this.paused = false;
     this.timeScale = 1;
+    this.showForces = true; // force/tension arrows on loaded joints (HUD toggle)
     this.runTime = 0;
     this.gravityKey = 'earth';
     this.brokenJoints = 0;
@@ -38,6 +39,7 @@ export class Game {
     this.lastGoal = null;
     this.slingJoint = null;
     this.flightBody = null;
+    this.trajectorySteps = 40; // dotted flight arc length (flight shot: 480)
     this.editor = new Editor(this);
     this.hud = new Hud(this, hudRoot);
     this.controls = new Controls(this, canvas);
@@ -155,8 +157,13 @@ export class Game {
   }
   detonateKeg(keg, opts = {}) {
     detonate(this.world, keg, this.rng);
-    this.renderer.burst(keg.x, keg.y, 'spark', 26, this.rng.next);
-    this.renderer.burst(keg.x, keg.y, 'dust', 18, this.rng.next);
+    // Pass a bound arrow, not the bare method: Rng.next is a closure today,
+    // so the bare reference happens to work, but it reads as an unbound
+    // method and breaks if Rng ever becomes a prototype method.
+    const rnd = () => this.rng.next();
+    this.renderer.burst(keg.x, keg.y, 'spark', 26, rnd);
+    this.renderer.burst(keg.x, keg.y, 'dust', 18, rnd);
+    this.renderer.ring(keg.x, keg.y);
     this.renderer.shake = 6;
     if (!opts.silent) this.synth.boom();
   }
@@ -172,16 +179,24 @@ export class Game {
     this.world.step();
     if (this.scene.onRunStep) this.scene.onRunStep(this);
     // Drain events into particles and sound.
+    const rnd = () => this.rng.next();
     for (const ev of this.world.events) {
       if (ev.type === 'break') {
         this.brokenJoints++;
-        this.heatmap.breaks.push({ x: ev.x, y: ev.y });
-        this.renderer.burst(ev.x, ev.y, 'splinter', 14, this.rng.next);
+        // The event already carries the joint's BLUEPRINT anchor (see
+        // solver.js), so the X sits on the actual tower joint. Cap to the
+        // 4 highest-stress breaks so the blueprint never fills with X's.
+        this.heatmap.breaks.push({ x: ev.x, y: ev.y, stress: ev.joint ? ev.joint.stress : 1 });
+        if (this.heatmap.breaks.length > 4) {
+          this.heatmap.breaks.sort((a, b) => (b.stress || 0) - (a.stress || 0));
+          this.heatmap.breaks.length = 4;
+        }
+        this.renderer.burst(ev.x, ev.y, 'splinter', 14, rnd);
         this.synth.snap();
       } else if (ev.type === 'explode') {
         this.renderer.shake = 8;
       } else if (ev.type === 'thrust') {
-        this.renderer.burst(ev.x, ev.y + 0.6, 'spark', 2, this.rng.next);
+        this.renderer.burst(ev.x, ev.y + 0.6, 'spark', 2, rnd);
       }
     }
     this.world.events = [];
@@ -198,7 +213,20 @@ export class Game {
     const goal = this.scene.goalCheck(this);
     this.lastGoal = goal;
     if (goal.done && !this.banner) {
-      this.banner = (goal.passed ? 'TRIAL CLEARED — ' : 'TRIAL FAILED — ') + goal.label;
+      // Compact result card, not a billboard: stars by score, the size of
+      // the whole structure (player parts + dynamic scene props — the drop
+      // preset is a single keg, so counting only editor parts would read
+      // "1 PARTS"), and the peak stress the structure survived. Trials
+      // whose bodies carry no joints (the drop tower) record 0% stress, so
+      // the card falls back to the goal score instead of printing 0%.
+      const parts = this.world.bodies.filter((b) => b.part !== 'terrain' && !b.isStatic).length;
+      let peak = 0;
+      for (const v of this.heatmap.stress.values()) peak = Math.max(peak, v);
+      const stars = goal.passed ? (goal.score >= 85 ? '★★★' : goal.score >= 60 ? '★★' : '★') : '☆';
+      const metric = peak > 0 ? `${Math.round(peak * 100)}% STRESS` : `SCORE ${goal.score}`;
+      this.banner = goal.passed
+        ? `TRIAL CLEARED · ${stars} · ${parts} PARTS · ${metric}`
+        : `TRIAL FAILED — ${goal.label}`;
       this.bannerWin = goal.passed;
       if (goal.passed) this.synth.chime();
       this.hud.refresh();
@@ -225,7 +253,11 @@ export class Game {
   loop(t) {
     const dtMs = Math.min(100, t - (this.lastT || t));
     this.lastT = t;
-    if (this.mode === 'run' && !this.paused) {
+    // In shot mode the frame is frozen: setupShot already stepped the
+    // simulation to the capture moment, and the loop must NOT advance the
+    // physics or the camera (render's follow would drag it to the flight
+    // body and the shot composition would drift every frame).
+    if (this.mode === 'run' && !this.paused && !this.shotMode) {
       this.accumulator += (dtMs / 1000) * this.timeScale;
       let n = 0;
       while (this.accumulator >= 1 / WORLD.stepHz && n < 5) {
@@ -244,12 +276,13 @@ export class Game {
   render() {
     const r = this.renderer, ctx = r.ctx;
     // Follow the action in run mode: the hauler, the boulder, the tower top.
-    if (this.mode === 'run') {
+    // Not in shot mode — the shot's camera is set by setupShot and frozen.
+    if (this.mode === 'run' && !this.shotMode) {
       const focus = this.world.bodies.find((b) => b.userData.role === 'hauler' || b.userData.role === 'boulder' || b.userData.role === 'chassis');
       if (focus) r.follow(focus.x, focus.y - 4, this.scene.bounds);
     }
     r.draw(this.world, this.scene, 1 / 60, this.rng.next);
-    if (this.flightBody) r.drawTrajectory(ctx, this.flightBody, this.world);
+    if (this.flightBody) r.drawTrajectory(ctx, this.flightBody, this.world, this.trajectorySteps || 40);
     if (this.mode === 'build') this.drawBlueprint(ctx);
   }
   drawBlueprint(ctx) {
@@ -257,8 +290,51 @@ export class Game {
     ctx.save();
     ctx.scale(z, z);
     ctx.translate(-r.camera.x, -r.camera.y);
-    // Build zone outline.
+    // Blueprint grid: 1 m lines, stronger every 4 m, across the build zone.
+    // DARK lines on the light sky — the old grid used light cream lines
+    // (rgba 255,246,224) that were invisible against the cream sky.
     const zone = this.scene.buildZone;
+    if (zone) {
+      ctx.lineWidth = 0.03;
+      for (let gx = Math.ceil(zone.x0); gx <= zone.x1; gx++) {
+        const strong = gx % 4 === 0;
+        ctx.strokeStyle = strong ? 'rgba(43,33,24,0.26)' : 'rgba(43,33,24,0.14)';
+        ctx.lineWidth = strong ? 0.06 : 0.03;
+        ctx.beginPath(); ctx.moveTo(gx, zone.y0); ctx.lineTo(gx, zone.y1); ctx.stroke();
+      }
+      for (let gy = Math.ceil(zone.y0); gy <= zone.y1; gy++) {
+        const strong = gy % 4 === 0;
+        ctx.strokeStyle = strong ? 'rgba(43,33,24,0.26)' : 'rgba(43,33,24,0.14)';
+        ctx.lineWidth = strong ? 0.06 : 0.03;
+        ctx.beginPath(); ctx.moveTo(zone.x0, gy); ctx.lineTo(zone.x1, gy); ctx.stroke();
+      }
+    }
+    // Peak-stress tint from the previous run: bodies that ran hot stay
+    // amber/red in the blueprint, so the builder sees what to brace.
+    for (const b of this.world.bodies) {
+      const peak = this.heatmap.stress.get(b.id) || 0;
+      if (peak < 0.45 || b.part === 'terrain') continue;
+      ctx.save();
+      ctx.translate(b.x, b.y); ctx.rotate(b.angle);
+      ctx.globalAlpha = 0.3 + peak * 0.35;
+      ctx.fillStyle = peak >= 0.75 ? '#d43d2a' : '#e8a13a';
+      if (b.kind === 'box') ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h);
+      else { ctx.beginPath(); ctx.arc(0, 0, b.r, 0, Math.PI * 2); ctx.fill(); }
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+    // Brass node rings at every joint anchor, so pins and welds read.
+    for (const j of this.world.joints) {
+      if (j.broken) continue;
+      const pa = j.a.worldPoint(j.ax, j.ay);
+      ctx.fillStyle = j.type === 'weld' ? '#8a8f96' : '#e8c268';
+      ctx.beginPath(); ctx.arc(pa.x, pa.y, 0.26, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#2b2118'; ctx.lineWidth = 0.06;
+      ctx.beginPath(); ctx.arc(pa.x, pa.y, 0.26, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#2b2118';
+      ctx.beginPath(); ctx.arc(pa.x, pa.y, 0.09, 0, Math.PI * 2); ctx.fill();
+    }
+    // Build zone outline.
     if (zone) {
       ctx.strokeStyle = 'rgba(201,106,30,0.8)';
       ctx.lineWidth = 0.12;
@@ -294,6 +370,34 @@ export class Game {
     if (def.kind === 'box') ctx.strokeRect(-def.w / 2, -(def.h || 0.4) / 2, def.w, def.h || 0.4);
     else { ctx.beginPath(); ctx.arc(0, 0, def.r, 0, Math.PI * 2); ctx.stroke(); }
     ctx.restore();
+    // Snap indicator: when the ghost is near a joint node, a glowing brass
+    // ring and a label (angle · length · Snap) show exactly where it lands.
+    let snap = null, snapD = 0.9;
+    for (const j of this.world.joints) {
+      if (j.broken) continue;
+      const pa = j.a.worldPoint(j.ax, j.ay);
+      const d = Math.hypot(pa.x - g.x, pa.y - g.y);
+      if (d < snapD) { snapD = d; snap = pa; }
+    }
+    if (snap && g.valid) {
+      ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = 0.14;
+      ctx.beginPath(); ctx.arc(snap.x, snap.y, 0.55, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#ffd76a';
+      ctx.beginPath(); ctx.arc(snap.x, snap.y, 0.12, 0, Math.PI * 2); ctx.fill();
+      const deg = Math.round((g.angle * 180) / Math.PI);
+      const len = def.kind === 'box' ? (def.w || 4).toFixed(1) : (def.r || 0).toFixed(1);
+      // The label sits inside a high-contrast dark rounded pill — the old
+      // plain white text was illegible against the yellow sky.
+      const label = `${deg}° · ${len}m · Snap`;
+      ctx.font = 'bold 0.6px system-ui, sans-serif';
+      const tw = ctx.measureText(label).width;
+      ctx.fillStyle = '#1c1610';
+      ctx.beginPath();
+      ctx.roundRect(snap.x - tw / 2 - 0.35, snap.y - 1.35, tw + 0.7, 0.9, 0.25);
+      ctx.fill();
+      ctx.fillStyle = '#ffd98a'; ctx.textAlign = 'center';
+      ctx.fillText(label, snap.x, snap.y - 0.9);
+    }
     }
     // Joint drag line.
     if (this.editor.dragJoint) {
