@@ -70,7 +70,7 @@ export class Renderer {
     this.drawTerrain(ctx, scene);
     // Blast flash cores: a warm glow disc behind the bodies at each ring,
     for (const r of this.rings) {
-      const t = r.age / r.life, rad = (.5 + t * 9) * .75;
+      const t = r.age / r.life, rad = (.5 + t * 7) * .75;
       const fg = ctx.createRadialGradient(r.x, r.y, 0, r.x, r.y, rad);
       fg.addColorStop(0, '#fff0bed9'); fg.addColorStop(1, '#fff0be00');
       ctx.globalAlpha = 1 - t; ctx.fillStyle = fg;
@@ -215,8 +215,7 @@ export class Renderer {
       ctx.fillStyle = '#5a371e2e';
       for (let sy = t.y + 2; sy < t.y + t.h; sy += 2.5) ctx.fillRect(t.x, sy, t.w, .3);
     }
-    // Harbour water in the canyon gap: a deep rippling band directly
-    // underneath the span (y=10..14), not a thin strip behind the sand.
+    // Harbour water: a deep band in the canyon gap.
     if (scene.id === 'canyon') {
       const wt = this.worldTime || 0;
       // Jagged cliff face (solid, both edges irregular).
@@ -242,6 +241,7 @@ export class Renderer {
       }
       ctx.fillStyle = '#3f7d8c';
       ctx.fillRect(-11, 5.5, 22, 3);
+      ctx.fillStyle='#e8f4f0a6';for(const fx of[-11,10.8])ctx.fillRect(fx,5.6,.2,2.8);ctx.fillStyle='#202e3230';ctx.fillRect(-11,5.5,22,1);
       ctx.strokeStyle = '#fffae68c'; ctx.lineWidth = .08;
       for (let i = 0; i < 5; i++) {
         ctx.beginPath();
@@ -541,9 +541,10 @@ export class Renderer {
           ctx.fillStyle = '#fffae6e6'; ctx.fillRect(-w2, -h2, b.w, .08);
           ctx.fillStyle = '#78644680'; ctx.fillRect(-w2, -h2, .18, b.h); ctx.fillRect(w2 - .18, -h2, .18, b.h);
         } else if (b.userData.role === 'siege') {
-          // X-brace + iron gussets across the siege-frame base rectangle,
-          // drawn in the top girder's local frame (x -2..2, y ..4.2 down).
-          ctx.strokeStyle = '#8a6a42'; ctx.lineWidth = .14;
+          // Oak timber frame: wood top + posts, dark X-brace, iron bolts.
+          ctx.fillStyle = ctx.createPattern(this.textures.wood, 'repeat'); ctx.fill(bp);
+          for (const px of [-2.2, 1.8]) ctx.fillRect(px, 0, .4, 4.2);
+          ctx.strokeStyle = '#6b4a26'; ctx.lineWidth = .14;
           ctx.beginPath(); ctx.moveTo(-2, 0); ctx.lineTo(2, 4.2); ctx.moveTo(2, 0); ctx.lineTo(-2, 4.2); ctx.stroke();
           ctx.fillStyle = '#3a3a44';
           for (const [gx, gy] of [[-2, 0], [2, 0], [-2, 4.2], [2, 4.2]]) ctx.fillRect(gx - .25, gy - .25, .5, .5);
@@ -752,7 +753,7 @@ export class Renderer {
       if (r.age >= r.life) { this.rings.splice(i, 1); continue; }
       const t = r.age / r.life;
       // Bold double shockwave ring: a bright warm white-gold
-      const rad = .5 + t * 9;
+      const rad = .5 + t * 7;
       ctx.globalAlpha = (1 - t) * .95;
       ctx.strokeStyle = '#fff3c4'; ctx.lineWidth = .5 * (1 - t) + .12;
       ctx.beginPath(); ctx.arc(r.x, r.y, rad, 0, TAU); ctx.stroke();
