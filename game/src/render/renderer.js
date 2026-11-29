@@ -220,19 +220,20 @@ export class Renderer {
     if (scene.id === 'canyon') {
       const wt = this.worldTime || 0;
       // Jagged cliff face (solid, both edges irregular).
-      const face = (x0, dir) => {
+      const face = (x0, dir, inn) => {
         ctx.beginPath();
         ctx.moveTo(x0 - dir * 1.4, 0);
         for (const [d, o] of [[1.5, .7], [3, .3], [4.5, 1], [6, .5], [7.5, .9], [9, .4], [10, .8]]) ctx.lineTo(x0 + dir * o, d);
         ctx.lineTo(x0 - dir * 1.1, 10);
-        for (const [d, o] of [[8.5, 1.8], [6.5, .5], [4.5, 2], [2.5, .6], [.8, 1.6]]) ctx.lineTo(x0 - dir * o, d);
+        for (const [d, o] of inn) ctx.lineTo(x0 - dir * o, d);
         ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#c9a06a59'; ctx.lineWidth = .28; ctx.beginPath(); ctx.moveTo(x0 - dir * 1.1, 10); for (const [d, o] of inn) ctx.lineTo(x0 - dir * o, d); ctx.stroke();
         ctx.strokeStyle = '#3c231466'; ctx.lineWidth = .1;
         for (const d of [2.2, 5.2, 8.2]) { ctx.beginPath(); ctx.moveTo(x0 - dir * 1.4, d); ctx.lineTo(x0 + dir * .6, d); ctx.stroke(); }
       };
       ctx.fillStyle = '#8a6a42';
-      face(-11, 1);
-      face(11, -1);
+      face(-11, 1, [[8.5, 2.2], [6.5, 1.6], [4.5, 1.2], [2.5, .9], [.8, .5]]);
+      face(11, -1, [[8.5, 1.8], [6.5, 2.1], [4.5, 1.4], [2.5, 1], [.8, .6]]);
       // Earth strata seams.
       ctx.fillStyle = '#5a371e33';
       for (const sy of [7.2, 8.6]) {
@@ -495,9 +496,9 @@ export class Renderer {
         ctx.fillStyle = '#ffd76a';
         ctx.beginPath(); ctx.arc(2.22, -.25, .1, 0, TAU); ctx.fill();
       } else if (b.kind === 'box') {
-        // Rev 9 sag: ONE smooth global parabola across the 22 m span, not
-        // a per-beam U-dip. sagAt(x) peaks .45*peakStress at mid-span and
-        // falls to 0 at the abutments, so the deck reads as one bowed
+        // Hopper up .7 m: bottom clears the sea band.
+        if (b.userData.role === 'counterweight') ctx.translate(0, -.7);
+        // Rev 9: one smooth global sag parabola, not per-beam dips.
         const w2 = b.w / 2, h2 = b.h / 2;
         let sagL = 0, sagC = 0, sagR = 0;
         if (this.scene && this.scene.id === 'canyon' && Math.abs(b.angle) < .15) {
@@ -529,6 +530,7 @@ export class Renderer {
           for (const by of [-h2 + .37, 0, h2 - .37]) { ctx.fillRect(-w2 - .04, by - .04, .09, .09); ctx.fillRect(w2 - .05, by - .04, .09, .09); }
           ctx.fillStyle = '#8a8a92';
           for (let i = -1; i < 2; i++) ctx.fillRect(i * .55 - .25, -h2 - .52, .5, .3);
+          ctx.fillStyle = '#b9b9c2'; ctx.fillRect(-.8, -h2 - .52, 1.6, .05); ctx.fillStyle = '#5a5a62'; ctx.fillRect(-.8, -h2 - .26, 1.6, .06);
           ctx.fillStyle = '#3a2c1a'; ctx.fillRect(-.5, -h2 - .22, 1.0, .28);
         } else if (b.userData.role === 'target') {
           // Pale limestone turret: light fill + a mortar course, so the
@@ -570,6 +572,8 @@ export class Renderer {
           }
           ctx.strokeStyle = '#14100ccc'; ctx.lineWidth = .12;
           ctx.beginPath(); ctx.arc(0, 0, b.r - .04, 0, TAU); ctx.stroke();
+          // Sunlit rim, screen top-right.
+          ctx.strokeStyle = '#ffe9b0cc'; ctx.lineWidth = .1; const sa = -.785 - b.angle; ctx.beginPath(); ctx.arc(0, 0, b.r - .08, sa - .7, sa + .7); ctx.stroke();
           const sp = Math.hypot(b.vx, b.vy);
           if (sp > 3) {
             // Rotate the world velocity into this body's local frame (the
