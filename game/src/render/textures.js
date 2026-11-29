@@ -28,33 +28,37 @@ function grain(ctx, w, h, rng, base, streak, count, alpha) {
 export function buildTextures() {
   const out = {};
   let rng = mulberry32(77);
-  // Oak: warm honey with long grain streaks and a few knots.
+  // Oak: warm honey with long grain streaks, knots, and plank seams so the
+  // wood reads as separate planks at thumbnail scale.
   let c = makeCanvas(128, 128), ctx = c.getContext('2d');
-  grain(ctx, 128, 128, rng, '#b07a3e', '#8a5a26', 26, 0.5);
+  grain(ctx, 128, 128, rng, '#b07a3e', '#7a4a1e', 42, 0.65);
   for (let i = 0; i < 5; i++) {
-    ctx.strokeStyle = '#7a4e20'; ctx.globalAlpha = 0.55; ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#6a3e16'; ctx.globalAlpha = 0.7; ctx.lineWidth = 1.8;
     ctx.beginPath(); ctx.ellipse(rng() * 128, rng() * 128, 3 + rng() * 5, 2 + rng() * 3, rng() * 3, 0, Math.PI * 2); ctx.stroke();
   }
-  ctx.globalAlpha = 1; out.wood = c;
-  // Steel: cool grey-blue with brushed lines and rivets.
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = 'rgba(58,32,10,0.55)'; ctx.lineWidth = 2;
+  for (const px of [32, 64, 96]) { ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, 128); ctx.stroke(); }
+  out.wood = c;
+  // Steel: cool grey-blue with brushed lines and strong rivets.
   rng = mulberry32(78);
   c = makeCanvas(128, 128); ctx = c.getContext('2d');
-  grain(ctx, 128, 128, rng, '#7d8894', '#5d6874', 40, 0.35);
-  ctx.fillStyle = '#4a545e';
+  grain(ctx, 128, 128, rng, '#7d8894', '#4e5866', 56, 0.5);
+  ctx.fillStyle = '#3a444e';
   for (const [x, y] of [[16, 16], [112, 16], [16, 112], [112, 112], [64, 64]]) {
-    ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#aeb8c2'; ctx.beginPath(); ctx.arc(x - 1, y - 1, 2, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#4a545e';
+    ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#c2ccd6'; ctx.beginPath(); ctx.arc(x - 1.5, y - 1.5, 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#3a444e';
   }
   out.steel = c;
-  // Granite: speckled warm grey.
+  // Granite: speckled warm grey, higher contrast.
   rng = mulberry32(79);
   c = makeCanvas(128, 128); ctx = c.getContext('2d');
   ctx.fillStyle = '#8d8578'; ctx.fillRect(0, 0, 128, 128);
-  for (let i = 0; i < 900; i++) {
-    ctx.fillStyle = rng() < 0.5 ? '#6e675c' : '#a89f8e';
-    ctx.globalAlpha = 0.25 + rng() * 0.5;
-    ctx.fillRect(rng() * 128, rng() * 128, 1 + rng() * 2, 1 + rng() * 2);
+  for (let i = 0; i < 1100; i++) {
+    ctx.fillStyle = rng() < 0.5 ? '#5a5348' : '#bcb3a0';
+    ctx.globalAlpha = 0.35 + rng() * 0.55;
+    ctx.fillRect(rng() * 128, rng() * 128, 1 + rng() * 2.5, 1 + rng() * 2.5);
   }
   ctx.globalAlpha = 1; out.stone = c;
   // Brass: golden radial sheen with a darker rim.
