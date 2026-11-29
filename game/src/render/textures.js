@@ -33,10 +33,10 @@ export function buildTextures() {
   grain(ctx, 128, 128, rng, '#b07a3e', '#7a4a1e', 42, .65);
   for (let i = 0; i < 5; i++) {
     ctx.strokeStyle = '#6a3e16'; ctx.globalAlpha = .7; ctx.lineWidth = 1.8;
-    ctx.beginPath(); ctx.ellipse(rng() * 128, rng() * 128, 3 + rng() * 5, 2 + rng() * 3, rng() * 3, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(rng() * 128, rng() * 128, 3 + rng() * 5, 2 + rng() * 3, rng() * 3, 0, 6.283); ctx.stroke();
   }
   ctx.globalAlpha = 1;
-  ctx.strokeStyle = 'rgba(58,32,10,.55)'; ctx.lineWidth = 2;
+  ctx.strokeStyle = '#3a200a8c'; ctx.lineWidth = 2;
   for (const px of [32, 64, 96]) { ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, 128); ctx.stroke(); }
   out.wood = c;
   // Steel: cool grey-blue with brushed lines and strong rivets.
@@ -45,8 +45,8 @@ export function buildTextures() {
   grain(ctx, 128, 128, rng, '#7d8894', '#4e5866', 56, .5);
   ctx.fillStyle = '#3a444e';
   for (const [x, y] of [[16, 16], [112, 16], [16, 112], [112, 112], [64, 64]]) {
-    ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#c2ccd6'; ctx.beginPath(); ctx.arc(x - 1.5, y - 1.5, 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y, 6, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#c2ccd6'; ctx.beginPath(); ctx.arc(x - 1.5, y - 1.5, 2.5, 0, 6.283); ctx.fill();
     ctx.fillStyle = '#3a444e';
   }
   out.steel = c;
@@ -66,7 +66,7 @@ export function buildTextures() {
   const g = ctx.createRadialGradient(64, 48, 8, 64, 64, 90);
   g.addColorStop(0, '#e8c268'); g.addColorStop(.6, '#c9973f'); g.addColorStop(1, '#8a6a26');
   ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
-  ctx.strokeStyle = 'rgba(255,240,180,.5)'; ctx.lineWidth = 2;
+  ctx.strokeStyle = '#fff0b480'; ctx.lineWidth = 2;
   for (let i = 0; i < 12; i++) {
     ctx.beginPath(); ctx.arc(64, 64, 10 + i * 5, rng() * 6, rng() * 3 + 1); ctx.stroke();
   }
