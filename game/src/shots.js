@@ -71,10 +71,10 @@ export function setupShot(game, params) {
     const rnd = () => game.rng.next();
     game.renderer.burst(lp[0], lp[1], 'dust', 20, rnd);
     game.renderer.burst(lp[0], lp[1], 'spark', 16, rnd);
-    for (let k = 0; k < 10; k++) {
-      const a = -.4 + rnd() * 1.4, sp = 3 + rnd() * 5;
-      game.renderer.particles.push({ x: lp[0], y: lp[1], vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1.1, age: 0, kind: 'rubble', size: .35 + rnd() * .3, color: k % 3 ? '#e8dcc0' : '#7a6a4e', gravity: 6, rot: rnd() * 6.283, spin: (rnd() - .5) * 10 });
-      game.renderer.particles.push({ x: lp[0], y: lp[1], vx: (rnd() - .5) * 4, vy: -rnd() * 3, life: .9, age: 0, kind: 'dust', size: .3 + rnd() * .3, color: '#6a4a22', gravity: 2 });
+    for (let k = 0; k < 13; k++) {
+      const a = -.4 + rnd() * 1.4-(k%3?0:.6), sp = 3 + rnd() * 5;
+      game.renderer.particles.push({ x: lp[0], y: lp[1], vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1.1, age: 0, kind: 'rubble', size: .35 + rnd() * .3+(k%3?0:.3), color: k % 3 ? '#e8dcc0' : '#7a6a4e', gravity: 6, rot: rnd() * 6.283, spin: (rnd() - .5) * 10 });
+      game.renderer.particles.push({ x: lp[0], y: lp[1], vx: (rnd() - .5) * 4, vy: -rnd() * 3, life: .9, age: 0, kind: 'dust', size: .4 + rnd() * .35, color: '#6a4a22', gravity: 2 });
     }
     for (const p of game.renderer.particles) { p.age = .25; p.x += p.vx * .25; p.y += p.vy * .25; }
     // Sharp impact lines, added fresh (not pre-aged) so they still radiate
@@ -116,7 +116,7 @@ export function setupShot(game, params) {
       }
       // Fresh rubble fan: 12 stone chips fired up-left to up-right.
       for (let k = 0; k < 12; k++) {
-        const a = -Math.PI * (.15 + rnd() * .7), sp = 3 + rnd() * 5;
+        const a = -3.142*(.15+rnd()*.7), sp = 3 + rnd() * 5;
         game.renderer.particles.push({
           x: crown.x, y: crown.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
           life: 1.2, age: 0, kind: 'rubble', size: .3 + rnd() * .25,
@@ -141,7 +141,7 @@ export function setupShot(game, params) {
     game.renderer.rings = [];
     // Ghost at (2,-12): projects into open grid beside the red X breaks.
     game.editor.selectedPart = 'girder';
-    game.editor.ghost.angle = Math.PI / 6;
+    game.editor.ghost.angle = .524;
     game.editor.moveGhost(2, -12);
     game.editor.ghost.valid = true;
   } else if (name === 'cover') {

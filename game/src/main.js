@@ -299,13 +299,13 @@ export class Game {
       ctx.lineWidth = .03;
       for (let gx = Math.ceil(zone.x0); gx <= zone.x1; gx++) {
         const strong = gx % 4 === 0;
-        ctx.strokeStyle = strong ? 'rgba(43,33,24,.26)' : 'rgba(43,33,24,.14)';
+        ctx.strokeStyle = strong ? '#2b211842' : '#2b211824';
         ctx.lineWidth = strong ? .06 : .03;
         ctx.beginPath(); ctx.moveTo(gx, zone.y0); ctx.lineTo(gx, zone.y1); ctx.stroke();
       }
       for (let gy = Math.ceil(zone.y0); gy <= zone.y1; gy++) {
         const strong = gy % 4 === 0;
-        ctx.strokeStyle = strong ? 'rgba(43,33,24,.26)' : 'rgba(43,33,24,.14)';
+        ctx.strokeStyle = strong ? '#2b211842' : '#2b211824';
         ctx.lineWidth = strong ? .06 : .03;
         ctx.beginPath(); ctx.moveTo(zone.x0, gy); ctx.lineTo(zone.x1, gy); ctx.stroke();
       }
@@ -327,7 +327,7 @@ export class Game {
       else if (i >= third) { ctx.globalAlpha = .5; ctx.fillStyle = '#e8a13a'; }
       else { ctx.globalAlpha = .45; ctx.fillStyle = '#7fa8c9'; }
       if (b.kind === 'box') ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h);
-      else { ctx.beginPath(); ctx.arc(0, 0, b.r, 0, Math.PI * 2); ctx.fill(); }
+      else { ctx.beginPath(); ctx.arc(0, 0, b.r, 0, 6.283); ctx.fill(); }
       ctx.restore();
     }
     ctx.globalAlpha = 1;
@@ -336,20 +336,20 @@ export class Game {
       if (j.broken) continue;
       const pa = j.a.worldPoint(j.ax, j.ay);
       ctx.fillStyle = j.type === 'weld' ? '#8a8f96' : '#e8c268';
-      ctx.beginPath(); ctx.arc(pa.x, pa.y, .26, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(pa.x, pa.y, .26, 0, 6.283); ctx.fill();
       ctx.strokeStyle = '#2b2118'; ctx.lineWidth = .06;
-      ctx.beginPath(); ctx.arc(pa.x, pa.y, .26, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(pa.x, pa.y, .26, 0, 6.283); ctx.stroke();
       ctx.fillStyle = '#2b2118';
-      ctx.beginPath(); ctx.arc(pa.x, pa.y, .09, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(pa.x, pa.y, .09, 0, 6.283); ctx.fill();
     }
     // Build zone outline.
     if (zone) {
-      ctx.strokeStyle = 'rgba(201,106,30,.8)';
+      ctx.strokeStyle = '#c96a1ecc';
       ctx.lineWidth = .12;
       ctx.setLineDash([.8, .5]);
       ctx.strokeRect(zone.x0, zone.y0, zone.x1 - zone.x0, zone.y1 - zone.y0);
       ctx.setLineDash([]);
-      ctx.fillStyle = 'rgba(201,106,30,.9)';
+      ctx.fillStyle = '#c96a1ee6';
       ctx.font = 'bold .7px system-ui, sans-serif';
       ctx.fillText('BUILD ZONE', zone.x0 + .4, zone.y0 + .9);
     }
@@ -358,11 +358,11 @@ export class Game {
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.fillStyle = '#e8c268';
-      ctx.beginPath(); ctx.arc(0, 0, .72, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, .72, 0, 6.283); ctx.fill();
       ctx.fillStyle = '#d43d2a';
-      ctx.beginPath(); ctx.arc(0, 0, .58, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, .58, 0, 6.283); ctx.fill();
       ctx.strokeStyle = '#fff6e0'; ctx.lineWidth = .1;
-      ctx.beginPath(); ctx.arc(0, 0, .58, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, .58, 0, 6.283); ctx.stroke();
       ctx.strokeStyle = '#fff6e0'; ctx.lineWidth = .22; ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(-.32, -.32); ctx.lineTo(.32, .32);
@@ -380,12 +380,12 @@ export class Game {
     ctx.globalAlpha = .55;
     ctx.fillStyle = g.valid ? '#2fae6e' : '#d43d2a';
     if (def.kind === 'box') ctx.fillRect(-def.w / 2, -(def.h || .4) / 2, def.w, def.h || .4);
-    else { ctx.beginPath(); ctx.arc(0, 0, def.r, 0, Math.PI * 2); ctx.fill(); }
+    else { ctx.beginPath(); ctx.arc(0, 0, def.r, 0, 6.283); ctx.fill(); }
     ctx.globalAlpha = 1;
     ctx.strokeStyle = g.valid ? '#2fae6e' : '#d43d2a';
     ctx.lineWidth = .08;
     if (def.kind === 'box') ctx.strokeRect(-def.w / 2, -(def.h || .4) / 2, def.w, def.h || .4);
-    else { ctx.beginPath(); ctx.arc(0, 0, def.r, 0, Math.PI * 2); ctx.stroke(); }
+    else { ctx.beginPath(); ctx.arc(0, 0, def.r, 0, 6.283); ctx.stroke(); }
     ctx.restore();
     // Snap indicator: when the ghost is near a joint node, a glowing brass
     let snap = null, snapD = .9;
@@ -397,9 +397,9 @@ export class Game {
     }
     if (snap && g.valid) {
       ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = .14;
-      ctx.beginPath(); ctx.arc(snap.x, snap.y, .55, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(snap.x, snap.y, .55, 0, 6.283); ctx.stroke();
       ctx.fillStyle = '#ffd76a';
-      ctx.beginPath(); ctx.arc(snap.x, snap.y, .12, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(snap.x, snap.y, .12, 0, 6.283); ctx.fill();
       const deg = Math.round((g.angle * 180) / Math.PI);
       const len = def.kind === 'box' ? (def.w || 4).toFixed(1) : (def.r || 0).toFixed(1);
       // The label sits inside a high-contrast dark rounded pill — the old
@@ -408,10 +408,10 @@ export class Game {
       const tw = ctx.measureText(label).width;
       ctx.fillStyle = '#1c1610';
       ctx.beginPath();
-      ctx.roundRect(snap.x - tw / 2 + .05, snap.y - 1.35, tw + .7, .9, .25);
+      ctx.roundRect(snap.x - tw / 2 + .55, snap.y - 1.35, tw + .7, .9, .25);
       ctx.fill();
       ctx.fillStyle = '#ffd98a'; ctx.textAlign = 'center';
-      ctx.fillText(label, snap.x + .4, snap.y - .9);
+      ctx.fillText(label, snap.x + .9, snap.y - .9);
     }
     }
     // Joint drag line.

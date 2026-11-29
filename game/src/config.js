@@ -26,7 +26,7 @@ export const PALETTE = {
   ink: '#2b2118', inkSoft: '#5a4632', paper: '#fff6e0', paperEdge: '#e3d3a8',
   hud: '#2b2118', hudText: '#fff6e0', accent: '#c96a1e', accentSoft: '#e8a13c',
   stressCool: '#2fae6e', stressWarm: '#e8a13c', stressHot: '#d43d2a',
-  ghostOk: 'rgba(47,174,110,.55)', ghostBad: 'rgba(212,61,42,.55)',
+  ghostOk: '#2fae6e8c', ghostBad: '#d43d2a8c',
 };
 
 // The eight buildable parts. density is kg per square metre of cross-section;
