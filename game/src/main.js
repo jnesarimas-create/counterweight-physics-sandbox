@@ -408,10 +408,10 @@ export class Game {
       const tw = ctx.measureText(label).width;
       ctx.fillStyle = '#1c1610';
       ctx.beginPath();
-      ctx.roundRect(snap.x - tw / 2 + .55, snap.y - 1.35, tw + .7, .9, .25);
+      ctx.roundRect(snap.x - tw / 2 + 2.65, snap.y - 1.35, tw + .7, .9, .25);
       ctx.fill();
       ctx.fillStyle = '#ffd98a'; ctx.textAlign = 'center';
-      ctx.fillText(label, snap.x + .9, snap.y - .9);
+      ctx.fillText(label, snap.x + 3, snap.y - .9);
     }
     }
     // Joint drag line.
