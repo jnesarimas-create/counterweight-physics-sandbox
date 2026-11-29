@@ -24,10 +24,15 @@ export function makeJoint(type, a, b, ax, ay, opts = {}) {
     motorSpeed: opts.motorSpeed ?? 0,   // rad/s, wheels only
     motorTorque: opts.motorTorque ?? 0,
     thrust: opts.thrust ?? 0,           // N, thrusters only
+    blueprintX: ax, blueprintY: ay,     // world anchor at creation = the
+    // blueprint position; the heatmap marks breaks HERE, not where the
+    // pieces flew to mid-air.
+    breakX: null, breakY: null,         // world anchor when it snapped (splinter scar)
     broken: false,
     stress: 0,                          // 0..1 this substep
-    peakLoad: 0,
-    impulse: 0,                         // warm-started accumulated impulse
+    peakLoad: 0,                        // largest single-iteration impulse this substep
+    maxPeak: 0,                         // largest single-iteration impulse this run (calibration aid)
+    stepImpulse: 0,                     // per-substep accumulated lambda: < 0 tension, > 0 compression
     bias: 0,
     mass: 0,
     sling: !!opts.sling,                // the trebuchet sling: released by angle
@@ -50,6 +55,9 @@ function solveDistance(j, world, h, { maxLen = Infinity } = {}) {
   // A slack cable pulls nothing: only a taut cable constrains.
   if (maxLen !== Infinity && dist < maxLen - 0.02) return 0;
   dx /= dist; dy /= dist;
+  // No warm start: re-applying the previous substep's impulse froze the
+  // trebuchet arm (angVel 0.00 despite counterweight torque). The clamped
+  // bias alone carries the stiffness.
   const va = j.a.velocityAt(pa.x, pa.y), vb = j.b.velocityAt(pb.x, pb.y);
   const rvx = vb.x - va.x, rvy = vb.y - va.y;
   const vn = rvx * dx + rvy * dy;
@@ -59,12 +67,18 @@ function solveDistance(j, world, h, { maxLen = Infinity } = {}) {
   const k = j.a.invMass + j.b.invMass + j.a.invInertia * rnA * rnA + j.b.invInertia * rnB * rnB;
   if (k <= 0) return 0;
   const target = maxLen !== Infinity ? maxLen : 0;
-  const bias = (WORLD.baumgarte / h) * (target - dist) * 0.5;
+  // Baumgarte bias, clamped: for a large positional error (a stretched
+  // cable, a sagging truss) the raw beta/h * error is an enormous velocity
+  // that overshoots and oscillates — warm-starting then compounds it.
+  // 5 m/s corrects any realistic error within a few substeps.
+  const bias = Math.max(-5, Math.min(5, (WORLD.baumgarte / h) * (target - dist) * 0.5));
   const lambda = (-vn + bias) / k;
   j.a.applyImpulse(-lambda * dx, -lambda * dy, pa.x, pa.y);
   j.b.applyImpulse(lambda * dx, lambda * dy, pb.x, pb.y);
+  j.stepImpulse += lambda;
   const load = Math.abs(lambda);
   j.peakLoad = Math.max(j.peakLoad, load);
+  j.maxPeak = Math.max(j.maxPeak, load);
   j.stress = Math.min(1, load / Math.max(1, j.breakForce));
   j.a.stress = Math.max(j.a.stress, j.stress);
   j.b.stress = Math.max(j.b.stress, j.stress);
@@ -91,19 +105,27 @@ export const JointSolver = {
         j.b.applyImpulse(impulse * dx, impulse * dy, pb.x, pb.y);
         const load = Math.abs(impulse);
         j.peakLoad = Math.max(j.peakLoad, load);
-        j.stress = Math.min(1, load / Math.max(1, j.breakForce));
+        j.maxPeak = Math.max(j.maxPeak, load);
+        // Stress is a slowly-decaying running max (decayed once per step
+        // in World.step), NOT the last iteration's lambda: by the last
+        // iteration the constraint has converged, so per-iteration stress
+        // reads ~0 even under a 600 N·s load. The renderer reads j.stress
+        // after the step, so it must hold the recent peak.
         j.a.stress = Math.max(j.a.stress, j.stress);
         j.b.stress = Math.max(j.b.stress, j.stress);
       }
       return;
     }
     if (j.type === 'wheel' && j.motorSpeed !== 0) {
-      // Drive the wheel toward its target angular velocity.
+      // Drive the wheel toward its target angular velocity. The reaction
+      // torque on the chassis is OMITTED: a real motor pitches the chassis
+      // back, but in this engine the 0.25 reaction made the hauler rock on
+      // its wheels, lifting one wheel off the ground and killing traction.
+      // The wheels stay planted and the rig drives.
       const target = j.motorSpeed;
       const dv = target - j.b.angVel;
       const impulse = Math.max(-j.motorTorque * h, Math.min(j.motorTorque * h, dv * j.b.inertia));
       j.b.angVel += impulse * j.b.invInertia;
-      j.a.angVel -= impulse * j.a.invInertia * 0.25;
     }
     if (j.type === 'thruster' && j.thrust !== 0) {
       // Thrust along the thruster body's local -Y (its nozzle points down).
@@ -130,6 +152,7 @@ export const JointSolver = {
           j.a.angVel -= lambda * j.a.invInertia;
           j.b.angVel += lambda * j.b.invInertia;
           j.peakLoad = Math.max(j.peakLoad, Math.abs(lambda));
+          j.maxPeak = Math.max(j.maxPeak, Math.abs(lambda));
         }
       }
     } else if (j.type === 'spring') {
@@ -142,6 +165,7 @@ export const JointSolver = {
     }
   },
   // Snap a joint and wake both bodies so the pieces fall at once.
+  // (Group is NOT reset — see the solver's break path for why.)
   breakJoint(world, j) {
     j.broken = true;
     j.a.sleeping = false; j.a.sleepTimer = 0;
