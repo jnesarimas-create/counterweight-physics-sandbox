@@ -1,15 +1,12 @@
-// COUNTERWEIGHT — constraints between bodies: pin, weld, spring, cable, motor
-// drive and thruster force. Every joint carries a breakForce: when the peak
-// impulse in a substep passes it, the joint snaps, throws debris and records
-// stress on both bodies so the renderer can heat-tint them. Deterministic:
-// loads come only from the solver, never from wall-clock or Math.random.
+// COUNTERWEIGHT — constraints between bodies: pin, weld, spring, cable,
+// motor drive and thruster force. Every joint carries a breakForce: when the
+// peak impulse in a substep passes it, the joint snaps, throws debris and
+// records stress on both bodies. Loads come only from the solver.
 import { WORLD } from '../config.js';
 
 let NEXT_JOINT = 1;
 
-// anchor: world-space point on the body at creation; stored local so the joint
-// follows the body as it rotates. A pin shares one anchor point on both
-// bodies; a cable or spring may give each body its own anchor via opts.bx/by.
+// anchor: world-space point at creation, stored local so the joint follows
 export function makeJoint(type, a, b, ax, ay, opts = {}) {
   const la = a.localPoint(ax, ay);
   const lb = b.localPoint(opts.bx ?? ax, opts.by ?? ay);
@@ -21,21 +18,20 @@ export function makeJoint(type, a, b, ax, ay, opts = {}) {
     stiffness: opts.stiffness ?? 4000,
     damping: opts.damping ?? 40,
     breakForce: opts.breakForce ?? 900,
-    motorSpeed: opts.motorSpeed ?? 0,   // rad/s, wheels only
+    motorSpeed: opts.motorSpeed ?? 0,
     motorTorque: opts.motorTorque ?? 0,
-    thrust: opts.thrust ?? 0,           // N, thrusters only
-    blueprintX: ax, blueprintY: ay,     // world anchor at creation = the
+    thrust: opts.thrust ?? 0,
+    blueprintX: ax, blueprintY: ay,
     // blueprint position; the heatmap marks breaks HERE, not where the
-    // pieces flew to mid-air.
-    breakX: null, breakY: null,         // world anchor when it snapped (splinter scar)
+    breakX: null, breakY: null,
     broken: false,
-    stress: 0,                          // 0..1 this substep
-    peakLoad: 0,                        // largest single-iteration impulse this substep
-    maxPeak: 0,                         // largest single-iteration impulse this run (calibration aid)
-    stepImpulse: 0,                     // per-substep accumulated lambda: < 0 tension, > 0 compression
+    stress: 0,                          // ..1 this substep
+    peakLoad: 0,
+    maxPeak: 0,
+    stepImpulse: 0,                     // accumulated lambda: < 0 tension, > 0 compression
     bias: 0,
     mass: 0,
-    sling: !!opts.sling,                // the trebuchet sling: released by angle
+    sling: !!opts.sling,
   };
   attachJointHooks(j);
   return j;
@@ -44,7 +40,6 @@ export function makeJoint(type, a, b, ax, ay, opts = {}) {
 function worldAnchor(j, body, lx, ly) { return body.worldPoint(lx, ly); }
 
 // Solve one distance-style constraint (pin / weld anchor / cable) by applying
-// an impulse along the anchor-to-anchor axis. Pins pull their anchors to
 // coincide (target 0); a cable only pulls once taut (target = rest length).
 function solveDistance(j, world, h, { maxLen = Infinity } = {}) {
   const pa = worldAnchor(j, j.a, j.ax, j.ay);
@@ -53,11 +48,10 @@ function solveDistance(j, world, h, { maxLen = Infinity } = {}) {
   const dist = Math.hypot(dx, dy);
   if (dist < 1e-6) return 0;
   // A slack cable pulls nothing: only a taut cable constrains.
-  if (maxLen !== Infinity && dist < maxLen - 0.02) return 0;
+  if (maxLen !== Infinity && dist < maxLen - .02) return 0;
   dx /= dist; dy /= dist;
   // No warm start: re-applying the previous substep's impulse froze the
-  // trebuchet arm (angVel 0.00 despite counterweight torque). The clamped
-  // bias alone carries the stiffness.
+  // trebuchet arm (angVel .00 despite counterweight torque). The clamped
   const va = j.a.velocityAt(pa.x, pa.y), vb = j.b.velocityAt(pb.x, pb.y);
   const rvx = vb.x - va.x, rvy = vb.y - va.y;
   const vn = rvx * dx + rvy * dy;
@@ -68,10 +62,8 @@ function solveDistance(j, world, h, { maxLen = Infinity } = {}) {
   if (k <= 0) return 0;
   const target = maxLen !== Infinity ? maxLen : 0;
   // Baumgarte bias, clamped: for a large positional error (a stretched
-  // cable, a sagging truss) the raw beta/h * error is an enormous velocity
-  // that overshoots and oscillates — warm-starting then compounds it.
   // 5 m/s corrects any realistic error within a few substeps.
-  const bias = Math.max(-5, Math.min(5, (WORLD.baumgarte / h) * (target - dist) * 0.5));
+  const bias = Math.max(-5, Math.min(5, (WORLD.baumgarte / h) * (target - dist) * .5));
   const lambda = (-vn + bias) / k;
   j.a.applyImpulse(-lambda * dx, -lambda * dy, pa.x, pa.y);
   j.b.applyImpulse(lambda * dx, lambda * dy, pb.x, pb.y);
@@ -87,7 +79,6 @@ function solveDistance(j, world, h, { maxLen = Infinity } = {}) {
 
 export const JointSolver = {
   // Per-substep forces: wheel motors, spring-dampers and thruster thrust.
-  // Forces run once per substep (here), never once per solver iteration.
   preStep(joint, world, h) {
     const j = joint;
     if (j.type === 'spring') {
@@ -107,10 +98,7 @@ export const JointSolver = {
         j.peakLoad = Math.max(j.peakLoad, load);
         j.maxPeak = Math.max(j.maxPeak, load);
         // Stress is a slowly-decaying running max (decayed once per step
-        // in World.step), NOT the last iteration's lambda: by the last
-        // iteration the constraint has converged, so per-iteration stress
         // reads ~0 even under a 600 N·s load. The renderer reads j.stress
-        // after the step, so it must hold the recent peak.
         j.a.stress = Math.max(j.a.stress, j.stress);
         j.b.stress = Math.max(j.b.stress, j.stress);
       }
@@ -118,10 +106,7 @@ export const JointSolver = {
     }
     if (j.type === 'wheel' && j.motorSpeed !== 0) {
       // Drive the wheel toward its target angular velocity. The reaction
-      // torque on the chassis is OMITTED: a real motor pitches the chassis
-      // back, but in this engine the 0.25 reaction made the hauler rock on
-      // its wheels, lifting one wheel off the ground and killing traction.
-      // The wheels stay planted and the rig drives.
+      // back, but in this engine the .25 reaction made the hauler rock on
       const target = j.motorSpeed;
       const dv = target - j.b.angVel;
       const impulse = Math.max(-j.motorTorque * h, Math.min(j.motorTorque * h, dv * j.b.inertia));
@@ -148,7 +133,7 @@ export const JointSolver = {
         while (diff < -Math.PI) diff += 2 * Math.PI;
         const k = j.a.invInertia + j.b.invInertia;
         if (k > 0) {
-          const lambda = (-(j.b.angVel - j.a.angVel) + (WORLD.baumgarte / h) * -diff * 0.5) / k;
+          const lambda = (-(j.b.angVel - j.a.angVel) + (WORLD.baumgarte / h) * -diff * .5) / k;
           j.a.angVel -= lambda * j.a.invInertia;
           j.b.angVel += lambda * j.b.invInertia;
           j.peakLoad = Math.max(j.peakLoad, Math.abs(lambda));
@@ -157,7 +142,6 @@ export const JointSolver = {
       }
     } else if (j.type === 'spring') {
       // Springs are forces, applied once per substep in preStep — nothing to
-      // constrain here.
       return;
     } else if (j.type === 'cable') {
       // Cable: free while slack, rigid once taut.
@@ -165,7 +149,6 @@ export const JointSolver = {
     }
   },
   // Snap a joint and wake both bodies so the pieces fall at once.
-  // (Group is NOT reset — see the solver's break path for why.)
   breakJoint(world, j) {
     j.broken = true;
     j.a.sleeping = false; j.a.sleepTimer = 0;
@@ -191,7 +174,7 @@ export function detonate(world, keg, rng) {
     if (d > R || d < 1e-6) continue;
     const force = 9000 * (1 - d / R) * b.invMass;
     b.vx += (dx / d) * force; b.vy += (dy / d) * force - 600 * b.invMass;
-    b.angVel += (rng ? rng.range(-6, 6) : 0) * b.invInertia * b.mass * 0.02;
+    b.angVel += (rng ? rng.range(-6, 6) : 0) * b.invInertia * b.mass * .02;
     b.sleeping = false; b.sleepTimer = 0;
   }
   world.events.push({ type: 'explode', x: keg.x, y: keg.y });

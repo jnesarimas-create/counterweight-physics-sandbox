@@ -1,8 +1,7 @@
 // COUNTERWEIGHT — deterministic rigid-body engine: oriented boxes and circles,
 // SAT narrowphase, warm-started sequential impulses, breakable joints.
-// Units are metres, kilograms and seconds; the renderer scales to pixels.
-// No Date, no Math.random, no iteration over unordered sets: the same seed and
-// the same inputs replay bit-for-bit, which the headless tests prove.
+// Units are metres, kilograms, seconds. No Date, no Math.random, no unordered
+// iteration: the same seed + inputs replay bit-for-bit (tests prove it).
 import { WORLD } from '../config.js';
 
 let NEXT_ID = 1;
@@ -12,27 +11,25 @@ export function resetIds() { NEXT_ID = 1; }
 export class Body {
   constructor(opts) {
     this.id = NEXT_ID++;
-    this.kind = opts.kind;                 // 'box' | 'circle'
-    this.x = opts.x; this.y = opts.y;     // centre, metres (y grows downward)
+    this.kind = opts.kind;
+    this.x = opts.x; this.y = opts.y;
     this.angle = opts.angle || 0;
     this.vx = 0; this.vy = 0; this.angVel = 0;
     this.w = opts.w || 0; this.h = opts.h || 0; this.r = opts.r || 0;
     this.isStatic = !!opts.isStatic;
     this.material = opts.material || 'wood';
-    this.part = opts.part || null;         // part key from PARTS, or 'terrain'/'prop'
-    this.restitution = opts.restitution ?? 0.05;
-    this.friction = opts.friction ?? 0.6;
+    this.part = opts.part || null;
+    this.restitution = opts.restitution ?? .05;
+    this.friction = opts.friction ?? .6;
     this.userData = opts.userData || {};
-    this.debris = !!opts.debris;           // recyclable loose fragment
-    this.noCollide = !!opts.noCollide;     // drawn but never collides (visual frame)
-    // Collision group: bodies in the same non-zero group never collide with
-    // each other. Player/preset parts share group 1 — a welded truss's
-    // members overlap at the nodes, and without this they spawn ~130
-    // spurious contacts that starve the wheel-ground friction and stall
-    // the hauler. A joint break resets both bodies to group 0, so debris
-    // collides with everything again.
+    this.debris = !!opts.debris;
+    this.noCollide = !!opts.noCollide;
+    // Collision group: same non-zero group never collides. Player/preset
+    // parts share group 1 — a welded truss's members overlap at the nodes,
+    // and without this they spawn ~130 spurious contacts that stall the
+    // hauler. A joint break resets both bodies to group .
     this.group = opts.group || 0;
-    this.stress = 0;                      // 0..1, hottest joint load touching it
+    this.stress = 0;                      // ..1, hottest joint load touching it
     this.sleeping = false;
     const density = opts.density ?? 200;
     if (this.isStatic) {
@@ -40,7 +37,7 @@ export class Body {
     } else if (this.kind === 'circle') {
       this.mass = density * Math.PI * this.r * this.r;
       this.invMass = 1 / this.mass;
-      this.inertia = 0.5 * this.mass * this.r * this.r;
+      this.inertia = .5 * this.mass * this.r * this.r;
       this.invInertia = 1 / this.inertia;
     } else {
       this.mass = density * this.w * this.h;
@@ -92,10 +89,10 @@ export class Body {
 export class Contact {
   constructor(a, b, nx, ny, pen, px, py) {
     this.a = a; this.b = b;
-    this.nx = nx; this.ny = ny;       // from a into b
+    this.nx = nx; this.ny = ny;
     this.pen = pen;
     this.px = px; this.py = py;
-    this.normalImpulse = 0;            // warm-started accumulator
+    this.normalImpulse = 0;
     this.tangentImpulse = 0;
     this.massNormal = 0; this.massTangent = 0;
     this.bias = 0;
@@ -119,8 +116,7 @@ export class Contact {
     const vn = rvx * this.nx + rvy * this.ny;
     this.bias = vn < -1 ? -rest * vn : 0;
     // Positional bias at full Baumgarte strength (was multiplied by an extra
-    // 0.2, giving an effective 0.04 — far too soft to hold a bridge level),
-    // clamped so a deep penetration cannot demand an absurd velocity.
+    // .2, giving an effective .04 — far too soft to hold a bridge level),
     const posBias = (WORLD.baumgarte / (1 / WORLD.stepHz / WORLD.substeps)) * Math.max(0, this.pen - WORLD.slop);
     this.bias += Math.max(0, Math.min(5, posBias));
   }
@@ -180,7 +176,6 @@ function collideBoxBox(a, b) {
   const dx = b.x - a.x, dy = b.y - a.y;
   if (dx * nx + dy * ny < 0) { nx = -nx; ny = -ny; }
   // Two contact points (the two deepest corners) keep a resting box from
-  // rocking: a single point is a pivot, a pair is a base.
   const candidates = [];
   for (const p of cb) {
     const local = a.localPoint(p.x, p.y);
@@ -196,7 +191,7 @@ function collideBoxBox(a, b) {
   const picked = [];
   for (const c of candidates) {
     if (picked.length >= 2) break;
-    if (picked.some((q) => Math.hypot(q.p.x - c.p.x, q.p.y - c.p.y) < 0.1)) continue;
+    if (picked.some((q) => Math.hypot(q.p.x - c.p.x, q.p.y - c.p.y) < .1)) continue;
     picked.push(c);
   }
   if (!picked.length) picked.push({ p: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, d: bestOverlap });
@@ -246,8 +241,8 @@ export class World {
     this.contacts = [];
     this.brokenThisStep = [];
     this.maxImpulseThisStep = 0;
-    this.substepCount = 0; // increments per substep; joints warm-start on it
-    this.events = []; // {type:'break'|'land'|'explode', ...} drained by the game
+    this.substepCount = 0;
+    this.events = [];
   }
   addBody(body) { this.bodies.push(body); return body; }
   addJoint(joint) { this.joints.push(joint); return joint; }
@@ -267,19 +262,15 @@ export class World {
       for (let i = 0; i < this.bodies.length - WORLD.maxBodies && i < debris.length; i++) this.removeBody(debris[i]);
     }
     // Cool stress slowly so the heat tint follows the recent load, not
-    // just the current substep: at 0.85/step it decayed to ~0 within a
-    // second and the cover showed a cold bridge under the hauler. Joint
-    // stress decays here too (once per step, not per substep).
-    for (const b of this.bodies) b.stress *= 0.97;
-    for (const j of this.joints) j.stress *= 0.97;
+    // just the current substep: at .85/step it decayed to ~0 within a
+    for (const b of this.bodies) b.stress *= .97;
+    for (const j of this.joints) j.stress *= .97;
   }
   substep(h) {
     this.substepCount++;
     this.brokenThisStep = [];
     this.maxImpulseThisStep = 0;
     // Per-substep impulse resets here, before the solve iterations:
-    // stepImpulse must hold only this substep's load, or its sign (the
-    // tension/compression colour) is meaningless after thousands of steps.
     for (const j of this.joints) j.stepImpulse = 0;
     for (const b of this.bodies) {
       if (b.isStatic || b.sleeping) continue;
@@ -306,14 +297,14 @@ export class World {
         const b = list[k];
         if (a.invMass === 0 && b.invMass === 0) continue;
         if (a.noCollide || b.noCollide) continue;
-        if (a.group !== 0 && a.group === b.group) continue; // same structure: joints hold it, not contacts
+        if (a.group !== 0 && a.group === b.group) continue;
         const ab = b.aabb();
         if (ab.maxX < aa.minX || ab.minX > aa.maxX || ab.maxY < aa.minY || ab.minY > aa.maxY) continue;
         const cs = collide(a, b);
         if (!cs.length) continue;
         // A moving body wakes a sleeping one it touches, before the solve.
-        if (a.sleeping && (Math.abs(b.vx) > 0.5 || Math.abs(b.vy) > 0.5 || Math.abs(b.angVel) > 0.5)) { a.sleeping = false; a.sleepTimer = 0; }
-        if (b.sleeping && (Math.abs(a.vx) > 0.5 || Math.abs(a.vy) > 0.5 || Math.abs(a.angVel) > 0.5)) { b.sleeping = false; b.sleepTimer = 0; }
+        if (a.sleeping && (Math.abs(b.vx) > .5 || Math.abs(b.vy) > .5 || Math.abs(b.angVel) > .5)) { a.sleeping = false; a.sleepTimer = 0; }
+        if (b.sleeping && (Math.abs(a.vx) > .5 || Math.abs(a.vy) > .5 || Math.abs(a.angVel) > .5)) { b.sleeping = false; b.sleepTimer = 0; }
         contacts.push(...cs);
       }
     }
@@ -330,27 +321,18 @@ export class World {
       if (!j.broken && j.peakLoad > j.breakForce) {
         j.broken = true;
         // The scar position: where the anchor is RIGHT NOW, so the
-        // splinters mark the snap point in the live sim.
         const pa = j.a.worldPoint(j.ax, j.ay);
         j.breakX = pa.x; j.breakY = pa.y;
         j.a.sleeping = false; j.a.sleepTimer = 0;
         j.b.sleeping = false; j.b.sleepTimer = 0;
         // NOTE: do NOT reset the collision group here. The members overlap
-        // by design at the joints; resetting the group the instant a weld
-        // snaps makes the solver resolve a 0.4 m interpenetration in one
+        // snaps makes the solver resolve a .4 m interpenetration in one
         // substep and launches the pieces (the tower flew to y=407). Broken
-        // pieces stay in their structure's group and ghost through each
-        // other — a minor visual artifact, far better than an explosion.
         this.brokenThisStep.push(j);
         // The event carries the BLUEPRINT anchor (where the joint was
-        // built), not the mid-air midpoint of the two bodies — the
-        // heatmap X must sit on the tower joint, not float in empty sky.
         this.events.push({ type: 'break', joint: j, x: j.blueprintX ?? (j.a.x + j.b.x) / 2, y: j.blueprintY ?? (j.a.y + j.b.y) / 2 });
       }
       // Stress follows the substep's PEAK load (j.stress is already a
-      // running max, updated in solveDistance; here we fold the peak in
-      // for welds whose angular part never calls solveDistance). The
-      // once-per-step decay lives in World.step, not here — decaying per
       // substep would erase the tint 8x too fast.
       if (!j.broken) {
         j.stress = Math.max(j.stress, j.peakLoad / Math.max(1, j.breakForce));
@@ -368,7 +350,7 @@ export class World {
     for (const b of this.bodies) {
       if (b.isStatic) continue;
       const speed = Math.hypot(b.vx, b.vy) + Math.abs(b.angVel);
-      if (speed < 0.08) { b.sleepTimer += h; if (b.sleepTimer > 1) b.sleeping = true; }
+      if (speed < .08) { b.sleepTimer += h; if (b.sleepTimer > 1) b.sleeping = true; }
       else b.sleepTimer = 0;
     }
     this.contacts = contacts;
