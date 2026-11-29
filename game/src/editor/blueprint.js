@@ -1,25 +1,24 @@
-// COUNTERWEIGHT — blueprint editor. The build is a plain data list (parts and
-// joints); the live world is rebuilt from it whenever the list changes, so
-// undo, redo, reset-to-blueprint and preset loading are all the same cheap
-// operation. Placement snaps to a 0.5 m grid and to magnetic joint nodes
-// (corners, edge midpoints, centres) within 0.6 m; R rotates the ghost by 15°.
+// COUNTERWEIGHT — blueprint editor. The build is a plain data list (parts
+// and joints); the live world is rebuilt from it whenever the list changes,
+// so undo/redo/reset/preset loading are the same cheap operation. Placement
+// snaps to a .5 m grid and to magnetic nodes within .6 m; R rotates 15°.
 import { PARTS } from '../config.js';
 
-export const GRID = 0.5;
-export const NODE_SNAP = 0.6;
+export const GRID = .5;
+export const NODE_SNAP = .6;
 
 export class Editor {
   constructor(game) {
     this.game = game;
-    this.parts = [];   // {part, x, y, angle}
-    this.joints = [];  // {type, a, b, ax, ay, opts}
+    this.parts = [];
+    this.joints = [];
     this.selectedPart = 'beam';
-    this.jointMode = 'pin'; // 'pin' | 'weld'
+    this.jointMode = 'pin';
     this.ghost = { x: 0, y: -4, angle: 0, valid: true };
     this.undoStack = [];
     this.redoStack = [];
-    this.dragJoint = null; // {ax, ay, bodyIndex}
-    this.spent = 0;        // build credits spent
+    this.dragJoint = null;
+    this.spent = 0;
   }
   budget() { const s = this.game.scene; return s && s.budget !== undefined ? s.budget : 200; }
   costOf(partKey) { const d = PARTS[partKey]; return d ? d.cost : 0; }
@@ -69,7 +68,6 @@ export class Editor {
     return best;
   }
   // Move the ghost; returns whether the placement is legal (inside the build
-  // zone, affordable, not overlapping an existing body by more than a hair).
   moveGhost(wx, wy) {
     const node = this.nearestNode(wx, wy);
     let x = node ? node.x : this.snap(wx);
@@ -113,7 +111,6 @@ export class Editor {
     return true;
   }
   // Remove the player part under the cursor (trial props and terrain are fixed).
-  // Joints store world body indices, so removing a body shifts every later one.
   removeAt(wx, wy) {
     const node = this.nearestNode(wx, wy);
     if (!node) return false;
