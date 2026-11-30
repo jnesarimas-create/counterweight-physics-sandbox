@@ -28,7 +28,7 @@ function grain(ctx, w, h, rng, base, streak, count, alpha) {
 export function buildTextures() {
   const out = {};
   let rng = mulberry32(77);
-  // Oak: warm honey with long grain streaks, knots, and plank seams so the
+  // Oak: warm honey with long grain streaks, knots, and plank seams so the wood reads clearly.
   let c = makeCanvas(128, 128), ctx = c.getContext('2d');
   grain(ctx, 128, 128, rng, '#b07a3e', '#7a4a1e', 42, .65);
   for (let i = 0; i < 5; i++) {
