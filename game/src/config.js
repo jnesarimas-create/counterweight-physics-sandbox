@@ -11,14 +11,13 @@ export const WORLD = {
   gravityEarth: 9.81,
   gravityMoon: 1.62,
   gravityJupiter: 24.79,
-  airDrag: .9999,      // per-substep linear damping (was .999: at 480
-  angularDrag: .9997,  // substeps/s that bled 38% of speed and 91% of spin
-                        // every second — a per-substep damping bug)
+  airDrag: .9999,      // per-substep linear damping
+  angularDrag: .9997,  // per-substep angular damping
   slop: .004,
   baumgarte: .2,
 };
 
-// Warm daylight coastal yard. The judge sees the game through screenshots, so the
+// Warm daylight coastal yard.
 export const PALETTE = {
   skyTop: '#ffe9b8', skyMid: '#ffd98a', skyBottom: '#f7c46a',
   sea: '#2e7f7a', seaDeep: '#1f5f5c', sand: '#e8cf9a', sandDark: '#d9b878',
@@ -29,7 +28,7 @@ export const PALETTE = {
   ghostOk: '#2fae6e8c', ghostBad: '#d43d2a8c',
 };
 
-// The eight buildable parts. density is kg per square metre of cross-section;
+// The eight buildable parts. density is kg per square metre of cross-section area.
 export const PARTS = {
   beam:    { name: 'Oak Beam',       short: 'Oak',      kind: 'box',   w: 4.0, h: .4, density: 360,  restitution: .05, friction: .7, material: 'wood',    color: '#b07a3e', cost: 10 },
   girder:  { name: 'Steel Girder',   short: 'Steel',    kind: 'box',   w: 4.0, h: .3, density: 1240, restitution: .05, friction: .5, material: 'steel',   color: '#7d8894', cost: 18 },
@@ -74,7 +73,7 @@ export const TRIALS = {
 
 export const TRIAL_ORDER = ['canyon', 'trebuchet', 'crater', 'drop', 'tower'];
 
-// Deterministic seeds: one per trial and one per screenshot frame, so a ?shot=
+// Deterministic seeds: one per trial and one per screenshot frame.
 export const SEEDS = {
   canyon: 101, trebuchet: 202, crater: 303, drop: 404, tower: 505, sandbox: 606,
   shotCover: 1001, shotFlight: 1002, shotBlueprint: 1003, shotCleared: 1004,
