@@ -25,7 +25,7 @@ function staticProp(part, x, y, angle = 0, opts = {}) {
   return p;
 }
 
-// Build live bodies from a scene description, in editor order:
+// Build live bodies from a scene description, in editor order: terrain, props, player parts.
 export function buildWorldBodies(scene, playerParts) {
   const bodies = [];
   for (const t of scene.terrain) {
@@ -66,18 +66,17 @@ function canyonScene() {
     terrainBox(35.5, 10, 49, 20, '#b98a5a', 1),  // right cliff, top at y=0
     terrainBox(0, 14, 22, 8, '#96683f'),      // canyon floor, top at y=10
   ];
-  // Hauler: a 2-ton chassis on two motorised brass wheels, waiting on the
-  // the chassis (r .9, centres at ground level) so nothing interpenetrates.
+  // Hauler: a 2-ton chassis on two motorised brass wheels, waiting on the cliff top.
+  // Wheels sit under the chassis (r .9, centres at ground level) so nothing interpenetrates.
   const props = [
     prop('block', -16, -1.7, 0, { role: 'hauler', density: 400 }),
     prop('wheel', -17.8, -.9, 0, { role: 'haulerWheel', density: 200 }),
     prop('wheel', -14.2, -.9, 0, { role: 'haulerWheel', density: 200 }),
     // Entrance ramp: a short wedge from the cliff top (y=0) down to the
-    // deck (top y=.3). Its top-right corner meets the deck beam's top-left
-    // exactly — the old 2.2 m ramp overlapped by a metre and the solver
+    // deck (top y=.3). Its top-right corner meets the deck beam's top-left exactly.
     staticProp('beam', -12.6, .15, .245, { role: 'ramp', w: 1.24, h: .2 }),
     // Exit ramp, mirroring the entrance: the deck top (y=.3) meets the far
-    // cliff top (y=0) with no step, so the bridge reads as connected
+    // cliff top (y=0) with no step, so the bridge reads as connected to the far cliff.
     staticProp('beam', 12.6, .15, -.245, { role: 'ramp', w: 1.24, h: .2 }),
   ];
   const scene = {
@@ -112,10 +111,8 @@ function canyonScene() {
       game.world.addJoint(makeJoint('wheel', chassis, w2, w2.x, w2.y, { motorSpeed: 2.6, motorTorque: 9000 }));
     },
     onRunStep(game) {
-      // Once the weakened strut's top end snaps, its lower joint becomes
-      // the lower chord overloads (bridge collapses at t~5 s). The
-      // diagonal is preset part 22 (19 + k=3); its two joints are found
-      // joints share the (0, 4) anchor.
+      // Once the weakened strut's top end snaps, its lower joint becomes the pivot:
+      // the diagonal is preset part 22 (19 + k=3); its top and bottom joints are found by blueprintY (.5 and 4).
       const offset = game.scene.terrain.length + game.scene.props.length;
       const diag = game.world.bodies[offset + 22];
       if (!diag) return;
@@ -136,19 +133,16 @@ function canyonScene() {
       }
       // Distances are measured from the 0 m left pier (world x=-11), so
       // the two numbers always sum to the 22 m span: at x=3.4 the label
-      // reads "Hauler at 14.4 m — 7.6 m to the far pad". (The old label
-      // used raw world x and the 12 m pad distance: 3.4 + 9 = 12.4 ≠ 22.)
+      // reads "Hauler at 14.4 m — 7.6 m to the far pad".
       return { done: false, passed: false, score: 0, label: `Hauler at ${(chassis.x + 11).toFixed(1)} m — ${Math.max(0, 22 - (chassis.x + 11)).toFixed(1)} m to the far pad.` };
     },
     preset(offset) {
-      // A triangulated 24 m DECK truss, 3.5 m deep: the deck sits .3 m
-      // the whole structure hangs below the deck (lower chord y=4.0) —
-      // 4.0 m beams touching end-to-end (a .1 m gap beached the hauler);
-      // All preset parts share collision group 1, so touching members
+      // A triangulated 24 m DECK truss, 3.5 m deep: the whole structure hangs below the deck (lower chord y=4.0),
+      // built from 4.0 m beams touching end-to-end (a .1 m gap beached the hauler);
+      // All preset parts share collision group 1, so touching members never collide.
       const parts = [];
-      // DECK CHORD IS STEEL: riveted steel girders carry the
-      // (4.0 x .4) and mass (density 360, not steel's 1240) so the
-      // cost: 18 vs 10, so the preset is 298 and the budget is 320).
+      // DECK CHORD IS STEEL: riveted steel girders carry the deck — same size (4.0 x .4), lower mass (density 360, not steel's 1240),
+      // so the cost stays 18 vs 10 and the preset totals 298 against a 320 budget.
       for (let i = 0; i < 6; i++) parts.push({ part: 'girder', x: -10 + i * 4, y: .5, angle: 0, opts: { w: 4.0, h: .4, density: 360, friction: .7 } });
       for (let i = 0; i < 6; i++) parts.push({ part: 'beam', x: -10 + i * 4, y: 4.0, angle: 0, opts: { w: 4.0, h: .4 } });
       for (let j = 0; j < 7; j++) parts.push({ part: 'beam', x: -12 + j * 4, y: 2.25, angle: Math.PI / 2, opts: { w: 3.5, h: .4 } });
@@ -158,17 +152,16 @@ function canyonScene() {
       const joints = [];
       const idx = (i) => offset + i;
       const weld = (a, b, ax, ay, bf) => joints.push({ type: 'weld', a: idx(a), b: idx(b), ax, ay, opts: { breakForce: bf } });
-      // Chords: 1200. Calibrated to the BROWSER's live peaks (the
-      // headless probe reads ~2-3x lower, so a headless calibration
-      // chord peaks at ~613 N·s, so 1200 reads ~.5 stress (amber,
+      // Chords: 1200. Calibrated to the BROWSER's live peaks — the headless probe reads ~2-3x lower, so a headless calibration would be too weak;
+      // the deck chord peaks at ~613 N·s, so 1200 reads ~.5 stress (amber, not red).
       const deckBF = [1200, 1200, 1200, 1200, 1200];
       const lowerBF = [1200, 1200, 1200, 1200, 1200];
       for (let i = 0; i < 5; i++) {
         weld(i, i + 1, -8 + i * 4, .5, deckBF[i]);
         weld(6 + i, 7 + i, -8 + i * 4, 4.0, lowerBF[i]);
       }
-      // Verticals weld to both chords at their node. 1200, same
-      // at ~600 N·s, so 1200 reads ~.5 under the hauler.
+      // Verticals weld to both chords at their node. 1200, same calibration:
+      // peaks at ~600 N·s, so 1200 reads ~.5 under the hauler.
       const vertTopBF = [1200, 1200, 1200, 1200, 1200, 1200, 1200];
       const vertBotBF = [1200, 1200, 1200, 1200, 1200, 1200, 1200];
       for (let j = 0; j < 7; j++) {
@@ -182,7 +175,7 @@ function canyonScene() {
       // at t~7 s, before the t=8.5 s cover capture). Its (0, 4) end
       // stays a weld (bf 150) while loaded — a pin from the start
       // overloads the lower chord (peaks 1570–2707, collapse at t~5 s);
-      // strut swings down. The 1200s stay: headless peaks hit 759, so
+      // strut swings down. The 1200s stay: headless peaks hit 759, so 1200 reads ~.6.
       const diagBF = [[1200, 1200], [1200, 1200], [1200, 1200], [150, 100], [1200, 1200], [1200, 1200]];
       for (let k = 0; k < 6; k++) {
         const x0 = -12 + k * 4, x1 = -8 + k * 4;
@@ -194,7 +187,7 @@ function canyonScene() {
           weld(19 + k, k + 1, x1, .5, diagBF[k][1]);
         }
       }
-      // Anchor the deck ends to the cliffs (terrain bodies 0 and 1): an
+      // Anchor the deck ends to the cliffs (terrain bodies 0 and 1): an anchor pin at each end.
       joints.push({ type: 'pin', a: 0, b: idx(0), ax: -11, ay: .5, opts: { breakForce: 9000 } });
       joints.push({ type: 'pin', a: 1, b: idx(5), ax: 11, ay: .5, opts: { breakForce: 9000 } });
       return { parts, joints };
@@ -205,28 +198,23 @@ function canyonScene() {
 
 function trebuchetScene() {
   const terrain = [terrainBox(0, 10, 140, 20, '#b98a5a')];
-  // Rev 7: 14 m arm cocked 1.35 rad (near-vertical); pivot (-32,-18);
-  // tip (-29.70,-7.75), short end (-32.77,-21.42); 6.95 m sling. The steep
-  // cock + short sling flattens the launch to ~47 deg (Rev 6: 78 deg) —
-  // the boulder comes down on the turret top at ~10 m/s and the whole
-  // column shatters (harness: 47.3deg/13.9mps, hit (.69,-4.65), 5/6
-  // blocks airborne at +.55 s, telemetry "Boulder 33 m" at capture).
+  // 14 m arm cocked 1.35 rad (near-vertical); pivot (-32,-18), tip
+  // (-29.70,-7.75), short end (-32.77,-21.42); 6.95 m sling. The steep
+  // cock + short sling flattens the launch to ~47 deg: the boulder comes
+  // down on the turret top at ~10 m/s and the whole column shatters.
   // The masonry target turret stands at 1.5 m, just past the 30 m line.
   const props = [
     staticProp('beam', -34.5, -9, -1.300, { role: 'frame', w: 18.68, h: .6, noCollide: true }),
-    // Rev 9: the right leg's foot is splayed 2 m right (to x=-25), so the
+    // The right leg's foot is splayed 2 m right (to x=-25).
     staticProp('beam', -28.5, -9, -1.941, { role: 'frame', w: 19.31, h: .6, noCollide: true }),
     staticProp('block', -32, -18, 0, { role: 'post', w: .8, h: .8, noCollide: true }),
     prop('beam', -31.23, -14.59, 1.35, { role: 'arm', w: 14, h: .4, density: 180 }),
-    // A chiseled round granite boulder (r=.95 m), not a square block: it
-    // thumbnail size. Same mass as the old 1.6 m square (density 30).
-    // Friction 1.0: a free circle rolls almost forever, so the boulder
+    // A chiseled round granite boulder (r=.95 m), not a square block.
+    // Friction 1.0: a free circle rolls almost forever.
     prop('boulder', -29.70, -.95, 0, { role: 'boulder', density: 30, material: 'stone', kind: 'circle', r: .95, friction: 1.0 }),
-    // Target turret: a tall pale masonry tower (4.0 m, 6 feather-light
-    // blocks) just past the 30 m line, crenellated at the top — two half
-    // shatter, not a bump. Density 5, friction .05: the column shears
-    // Rev 9: chunkier turret blocks (1.5 x .9 m, was 1.2 x .8) with the
-    // same mass (density 5 -> 3.5), so the throw and the shatter are
+    // Target turret: a tall pale masonry tower (4.0 m, 6 chunky
+    // 1.5 x .9 m blocks) just past the 30 m line, crenellated at the top.
+    // Density 3.5, friction .05: the column shears and shatters, not a bump.
     prop('block', 1.5, -.45, 0, { role: 'target', w: 1.5, h: .9, density: 3.5, friction: .05 }),
     prop('block', 1.5, -1.35, 0, { role: 'target', w: 1.5, h: .9, density: 3.5, friction: .05 }),
     prop('block', 1.5, -2.25, 0, { role: 'target', w: 1.5, h: .9, density: 3.5, friction: .05 }),
@@ -246,9 +234,8 @@ function trebuchetScene() {
     goalLine: { x: 0, y0: -14, y1: 0, label: '30 m' },
     // Sling release angle: .0 rad (arm horizontal). With the 1.35 rad cock
     // the arm swings 1.35 rad before release, so the tip is moving fast and
-    // the short 6.95 m sling has swung forward — the launch flattens to
-    // ~47 deg. (Rev 6's -.4 release with the .8 cock launched at 78 deg;
-    // a -.2 release launches at 59 deg and overshoots the turret.)
+    // the short 6.95 m sling has swung forward — the launch flattens to ~47°.
+    // A -.2 release launches at 59 deg and overshoots the turret.
     releaseAngle: .0,
     scenery: [
       { type: 'crane', x: 64, h: 20 },
@@ -262,7 +249,7 @@ function trebuchetScene() {
       game.world.addJoint(makeJoint('pin', post, arm, -32, -18, { breakForce: 9000 }));
     },
     onRunStep(game) {
-      // Release the sling when the arm swings past the release angle: the
+      // Release the sling when the arm swings past the release angle: the sling joint breaks and the boulder flies.
       const arm = game.world.bodies.find((b) => b.userData.role === 'arm');
       if (!arm || !game.slingJoint || game.slingJoint.broken) return;
       if (arm.angle < (game.scene.releaseAngle ?? -.7)) {
@@ -270,7 +257,7 @@ function trebuchetScene() {
         game.world.events.push({ type: 'release', x: arm.x, y: arm.y });
         // Clean release: the sling drags the boulder into a backspin
         // (angVel ~-7), and on landing the spin + the 2.0 grip throws
-        // the boulder 30 m backwards (trial failed at x=-27). A real
+        // the boulder 30 m backwards (trial failed at x=-27). A real release zeroes the spin.
         const boulder = game.world.bodies.find((b) => b.userData.role === 'boulder');
         if (boulder) boulder.angVel = 0;
       }
@@ -287,16 +274,12 @@ function trebuchetScene() {
       return { done: false, passed: false, score: 0, label: `Boulder at ${Math.max(0, dist).toFixed(0)} m downrange.` };
     },
     preset(offset) {
-      // ONE rigid iron-bound hopper: 3.2 x 12.8 m box, density 230
       // ONE rigid iron-bound hopper: 3.2 x 12.8 m box, density 210
-      // (8,602 kg), pinned at the short end (-32.77,-21.42). Rev 3's
-      // welded cradle threw 60 m+; Rev 6's density-280 hopper launched
-      // at 78 deg. (Density 230 rolled to 74 m; 210 stops at 48 m.)
+      // (8,602 kg), pinned at the short end (-32.77,-21.42).
       // PLUS a braced siege-frame base (Budget 108/120 · Parts 16 ·
-      // Joints 10, vs Rev 6's 14/120 · 9 · 3): 3 ground beams pinned to
-      // terrain, 2 steel posts + top girder welded, 1 deck beam. Frame at
-      // x -42..-31, y -4.2..0 — clear of the hopper swing (lowest y=-1.7),
-      // the arm sweep, and the boulder start (-29.70) and roll path.
+      // Joints 10): 3 ground beams pinned to terrain, 2 steel posts +
+      // top girder welded, 1 deck beam. Frame at x -42..-31, y -4.2..0, clear
+      // of the hopper swing (lowest y=-1.7), the arm sweep, and the boulder start (-29.70) and roll path.
       const parts = [
         { part: 'block', x: -32.77, y: -15.02, angle: 0, opts: { group: 0, role: 'counterweight', density: 210, w: 3.2, h: 12.8 } },
         { part: 'beam', x: -40, y: -.2, angle: 0, opts: { w: 4.0, h: .4 } },
@@ -326,11 +309,10 @@ function trebuchetScene() {
 }
 
 function craterScene() {
-  // Bumpy ground: flats and three shallow crater bowls, each smooth
-  // V, 8 m wide and .5 m deep, built from 1 m boxes stepping .1 m — a 4 m
-  // .5 m steps stall the hauler so badly it cannot reach the flag in time.
-  // A .1 m step is one a .9 m wheel rolls over at speed. The flats' tops
-  // are y=.
+  // Bumpy ground: flats and three shallow crater bowls, each a smooth
+  // V 8 m wide and .5 m deep, built from 1 m boxes stepping .1 m. A .5 m
+  // step would stall the hauler before the flag; a .1 m step is one a .9 m
+  // wheel rolls over at speed. The flats' tops are y=0.
   const terrain = [
     terrainBox(-40, 10, 40, 20, '#b98a5a'),
     terrainBox(-8, 10, 12, 20, '#b98a5a'),
@@ -342,7 +324,7 @@ function craterScene() {
     terrainBox(24, 10, 4, 20, '#b98a5a'),
   ];
   // One bowl centred at cx: tops .05, .08, .1, .15, .15, .1, .08, .05
-  // — a shallow .15 m dip. Deeper bowls trapped the rig: it rocked in the
+  // — a shallow .15 m dip. Deeper bowls trapped the rig: it rocked in the bowl.
   for (const cx of [-18, 6, 30]) {
     const tops = [.05, .08, .1, .15, .15, .1, .08, .05];
     for (let i = 0; i < 8; i++) {
@@ -379,7 +361,7 @@ function craterScene() {
         game.world.addJoint(makeJoint('pin', chassis, w, w.x, w.y, { breakForce: 4000 }));
         game.world.addJoint(makeJoint('wheel', chassis, w, w.x, w.y, { motorSpeed: 4.0, motorTorque: 30000 }));
       }
-      // The crate is strapped to the chassis: over the bumps it slides off
+      // The crate is strapped to the chassis: over the bumps it slides off the bed without the strap.
       game.world.addJoint(makeJoint('pin', chassis, crate, crate.x, crate.y, { breakForce: 9000 }));
     },
     goalCheck(game) {
@@ -424,7 +406,7 @@ function dropScene() {
     groundY: 0,
     // Dusk-coral demolition sky, sun low-left (not the cover's gold).
     sky: { top: '#f6d3c0', mid: '#e8a583', bottom: '#cf8a68', sun: { x: .18, y: .24, r: 38 } },
-    // The build zone is on the RIGHT of the tower: shoving the base to the
+    // The build zone is on the RIGHT of the tower: shoving the base to the left leaves it outside the zone.
     buildZone: { x0: 1, x1: 5, y0: -14, y1: 0 },
     spawn: { x: 3, y: -6 },
     pads: [{ x: 8, y: 0, w: 6, label: 'PRESSURE PAD', armed: false }],
@@ -436,7 +418,7 @@ function dropScene() {
       { type: 'seawall' },
     ],
     // The tower is a loose stack on purpose: a pinned tower is one rigid
-    // 18 t unit that slides instead of tipping, and the blast cannot topple
+    // 18 t unit that slides instead of tipping, and the blast cannot topple it.
     propJoints: [],
     onRunStart() {},
     goalCheck(game) {
@@ -451,14 +433,10 @@ function dropScene() {
       return { done: false, passed: false, score: 0, label: 'The tower is falling…' };
     },
     preset(offset) {
-      // A blast keg at the tower base, right side, shoves the base
-      // 5 joints — so the HUD reads Parts ~12 · Joints ~5 instead of
-      // "Joints 0". The rig stands at x≈18.5–20.5 (was 15.5–17.5).
-      // passed straight through it) and of the crown's landing (x≈10.6).
       const idx = (i) => offset + i;
       // A-frame: two 3.8 m legs from (18.5,0) and (20.5,0) meeting at the
       // apex (19.5,-3.5), plus a horizontal cross brace at y=-1.2. The leg
-      // angles are the exact base-to-apex directions (atan2(-3.5, ±1)),
+      // angles are the exact base-to-apex directions (atan2(-3.5, ±1)).
       return {
         parts: [
           { part: 'keg', x: 2.2, y: -.7, angle: 0 },
@@ -486,7 +464,7 @@ function towerScene() {
     terrain, props: [],
     bounds: { minX: -40, maxX: 40, minY: -24, maxY: 12 },
     groundY: 0,
-    // Cool slate blueprint light: the build-mode trial reads as a
+    // Cool slate blueprint light: the build-mode trial reads as a blueprint.
     sky: { top: '#dfe8ee', mid: '#c3d2dd', bottom: '#a9bcc9', sun: { x: .68, y: .32, r: 30 } },
     buildZone: { x0: -8, x1: 8, y0: -18, y1: 0 },
     spawn: { x: 0, y: -8 },
@@ -509,12 +487,12 @@ function towerScene() {
       return { done: true, passed, score: Math.min(100, Math.round((height / 16) * 100)), label: passed ? `Tower held at ${height.toFixed(1)} m through the full 20 s!` : `Tower down to ${height.toFixed(1)} m, ${fallen} pieces fallen.` };
     },
     preset(offset) {
-      // A welded tower, 4 storeys of 4 m: two columns and one cross girder
+      // A welded tower, 4 storeys of 4 m: two columns and one cross girder per storey,
       // outrigger buttresses at the base widening the footprint to 12 m,
       // and a full X of diagonal braces in every storey. Cost 252 (18 beams
       // + 4 girders), budget 260.
-      // Group 0 (normal self-collision): unlike the canyon truss, the tower
-      // under the quake. With group 1 (no self-collision) the welds alone
+      // Group 0 (normal self-collision): unlike the canyon truss, the tower needs it
+      // under the quake. With group 1 (no self-collision) the welds alone cannot hold it.
       const parts = [];
       const joints = [];
       const G0 = { group: 0 };
