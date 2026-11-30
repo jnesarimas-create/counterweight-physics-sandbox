@@ -3,7 +3,7 @@
 // top, the part toolbar along the bottom, budget and rating in the corner.
 import { PARTS, TRIALS, TRIAL_ORDER, GRAVITIES } from '../config.js';
 
-// Mini drawn icons for the part dock: one tiny inline SVG per part, so the
+// Mini drawn icons for the part dock: one tiny inline SVG per part, so the parts are recognisable at a glance.
 function partIcon(key) {
   const icons = {
     beam: '<svg viewBox="0 0 24 12" width="24" height="12"><rect x="1" y="3" width="22" height="6" fill="#b07a3e" stroke="#6a3e16"/><line x1="8" y1="3" x2="8" y2="9" stroke="#6a3e16"/><line x1="16" y1="3" x2="16" y2="9" stroke="#6a3e16"/></svg>',
@@ -44,7 +44,7 @@ export class Hud {
     this.side.append(this.budget, this.rating);
     this.root.append(this.side);
 
-    // Bottom dock: two rows — parts with drawn icons and costs, then the
+    // Bottom dock: two rows — parts with drawn icons and costs, then the controls.
     this.bar = el('div', 'hud-bar');
     const rowParts = el('div', 'hud-bar-row');
     this.partButtons = {};
@@ -118,7 +118,7 @@ export class Hud {
     }
     this.root.append(this.trialPicker);
   }
-  // The trial's live load for the telemetry pill (run mode): the thing
+  // The trial's live load string for the telemetry pill in run mode.
   liveLoad(g) {
     const id = g.trialId;
     const find = (role) => g.world.bodies.find((b) => b.userData.role === role);
@@ -133,23 +133,22 @@ export class Hud {
   refresh() {
     const g = this.game;
     const trial = g.scene;
-    this.trialName.textContent = `COUNTERWEIGHT — ${trial.name}`;
+    const n = TRIAL_ORDER.indexOf(g.trialId) + 1;
+    this.trialName.textContent = n ? `COUNTERWEIGHT · ${n}/5 — ${trial.name}` : `COUNTERWEIGHT — ${trial.name}`;
     this.goal.textContent = trial.goal;
     this.status.textContent = g.mode === 'run' ? (g.paused ? 'PAUSED' : 'RUNNING') : 'BUILD';
     this.status.classList.toggle('hud-live', g.mode === 'run' && !g.paused);
-    // Hide the trial picker while a run is in progress: it frees ~15% of
+    // Hide the trial picker while a run is in progress: it frees the left edge for the build view.
     this.trialPicker.classList.toggle('hud-hidden', g.mode === 'run');
     // Run Mode keeps the part buttons crisp (CSS .hud-running lifts the
     // disabled opacity from 0.4 to 0.85) instead of dimming the whole dock.
     this.bar.classList.toggle('hud-running', g.mode === 'run');
-    // Parts/Joints count the whole live structure (player parts + dynamic
-    // drop preset is a single keg, and "Parts 1 · Joints 0" reads as an
-    // empty game even though the tower is an 8-block structure.
+    // Parts/Joints count the whole live structure (player parts + dynamic scene props):
+    // the drop preset is a single keg, so "Parts 1 · Joints 0" would read as an empty game even though the tower is an 8-block structure.
     const structParts = g.world.bodies.filter((b) => b.part !== 'terrain' && !b.isStatic).length;
     const structJoints = g.world.joints.length;
     this.budget.textContent = `Budget ${g.editor.spent}/${g.editor.budget()} · Parts ${structParts} · Joints ${structJoints}`;
-    // Live telemetry while a run is in progress: the trial's load, the
-    // "Score 0" (the goal score is 0 until the trial completes).
+    // Live telemetry in run mode: the trial load, peak stress, integrity, and "Score 0" until it completes.
     if (g.mode === 'run') {
       let peak = 0;
       for (const v of g.heatmap.stress.values()) peak = Math.max(peak, v);

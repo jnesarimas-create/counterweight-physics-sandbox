@@ -83,7 +83,7 @@ export class Controls {
     else if (k === 'y' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); g.editor.redo(); }
     else if (/^[1-8]$/.test(k)) {
       // partKeys is already the array of part names; Object.keys() on it
-      // would return the indices ('0'..'7'), selecting a part that does
+      // would return the indices ('0'..'7'), selecting a part that does not exist.
       const part = g.partKeys[Number(k) - 1];
       if (part) g.selectPart(part);
     }

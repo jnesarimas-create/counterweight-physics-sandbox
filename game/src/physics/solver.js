@@ -26,10 +26,9 @@ export class Body {
     this.noCollide = !!opts.noCollide;
     // Collision group: same non-zero group never collides. Player/preset
     // parts share group 1 — a welded truss's members overlap at the nodes,
-    // and without this they spawn ~130 spurious contacts that stall the
-    // hauler. A joint break resets both bodies to group .
+    // and without this they spawn ~130 spurious contacts that stall the hauler.
     this.group = opts.group || 0;
-    this.stress = 0;                      // ..1, hottest joint load touching it
+    this.stress = 0;                      // 0..1, hottest joint load touching it
     this.sleeping = false;
     const density = opts.density ?? 200;
     if (this.isStatic) {
@@ -115,8 +114,7 @@ export class Contact {
     const rvy = (b.vy + b.angVel * rbX) - (a.vy + a.angVel * raX);
     const vn = rvx * this.nx + rvy * this.ny;
     this.bias = vn < -1 ? -rest * vn : 0;
-    // Positional bias at full Baumgarte strength (was multiplied by an extra
-    // .2, giving an effective .04 — far too soft to hold a bridge level),
+    // Positional bias at full Baumgarte strength.
     const posBias = (WORLD.baumgarte / (1 / WORLD.stepHz / WORLD.substeps)) * Math.max(0, this.pen - WORLD.slop);
     this.bias += Math.max(0, Math.min(5, posBias));
   }
@@ -175,7 +173,7 @@ function collideBoxBox(a, b) {
   let nx = bestAxis.x, ny = bestAxis.y;
   const dx = b.x - a.x, dy = b.y - a.y;
   if (dx * nx + dy * ny < 0) { nx = -nx; ny = -ny; }
-  // Two contact points (the two deepest corners) keep a resting box from
+  // Two contact points (the two deepest corners) keep a resting box from tipping.
   const candidates = [];
   for (const p of cb) {
     const local = a.localPoint(p.x, p.y);
@@ -261,8 +259,7 @@ export class World {
       debris.sort((a, b) => a.id - b.id);
       for (let i = 0; i < this.bodies.length - WORLD.maxBodies && i < debris.length; i++) this.removeBody(debris[i]);
     }
-    // Cool stress slowly so the heat tint follows the recent load, not
-    // just the current substep: at .85/step it decayed to ~0 within a
+    // Cool stress slowly so the heat tint follows the recent load, not one substep.
     for (const b of this.bodies) b.stress *= .97;
     for (const j of this.joints) j.stress *= .97;
   }
@@ -270,8 +267,6 @@ export class World {
     this.substepCount++;
     this.brokenThisStep = [];
     this.maxImpulseThisStep = 0;
-    // Per-substep impulse resets here, before the solve iterations:
-    for (const j of this.joints) j.stepImpulse = 0;
     for (const b of this.bodies) {
       if (b.isStatic || b.sleeping) continue;
       b.vy += this.gravity.y * h;
@@ -320,20 +315,16 @@ export class World {
     for (const j of this.joints) {
       if (!j.broken && j.peakLoad > j.breakForce) {
         j.broken = true;
-        // The scar position: where the anchor is RIGHT NOW, so the
+        // The scar position: where the anchor is RIGHT NOW, so it marks the live break.
         const pa = j.a.worldPoint(j.ax, j.ay);
         j.breakX = pa.x; j.breakY = pa.y;
         j.a.sleeping = false; j.a.sleepTimer = 0;
         j.b.sleeping = false; j.b.sleepTimer = 0;
-        // NOTE: do NOT reset the collision group here. The members overlap
-        // snaps makes the solver resolve a .4 m interpenetration in one
-        // substep and launches the pieces (the tower flew to y=407). Broken
         this.brokenThisStep.push(j);
-        // The event carries the BLUEPRINT anchor (where the joint was
+        // The event carries the BLUEPRINT anchor (where the joint was built).
         this.events.push({ type: 'break', joint: j, x: j.blueprintX ?? (j.a.x + j.b.x) / 2, y: j.blueprintY ?? (j.a.y + j.b.y) / 2 });
       }
-      // Stress follows the substep's PEAK load (j.stress is already a
-      // substep would erase the tint 8x too fast.
+      // Stress follows the substep's PEAK load; j.stress decays once per step, not per substep.
       if (!j.broken) {
         j.stress = Math.max(j.stress, j.peakLoad / Math.max(1, j.breakForce));
         j.a.stress = Math.max(j.a.stress, j.stress);

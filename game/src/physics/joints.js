@@ -6,7 +6,7 @@ import { WORLD } from '../config.js';
 
 let NEXT_JOINT = 1;
 
-// anchor: world-space point at creation, stored local so the joint follows
+// anchor: world-space point at creation, stored local so the joint follows its bodies.
 export function makeJoint(type, a, b, ax, ay, opts = {}) {
   const la = a.localPoint(ax, ay);
   const lb = b.localPoint(opts.bx ?? ax, opts.by ?? ay);
@@ -22,13 +22,12 @@ export function makeJoint(type, a, b, ax, ay, opts = {}) {
     motorTorque: opts.motorTorque ?? 0,
     thrust: opts.thrust ?? 0,
     blueprintX: ax, blueprintY: ay,
-    // blueprint position; the heatmap marks breaks HERE, not where the
+    // Blueprint position; the heatmap marks breaks HERE, not where the pieces land.
     breakX: null, breakY: null,
     broken: false,
-    stress: 0,                          // ..1 this substep
+    stress: 0,                          // 0..1 this substep
     peakLoad: 0,
     maxPeak: 0,
-    stepImpulse: 0,                     // accumulated lambda: < 0 tension, > 0 compression
     bias: 0,
     mass: 0,
     sling: !!opts.sling,
@@ -39,8 +38,8 @@ export function makeJoint(type, a, b, ax, ay, opts = {}) {
 
 function worldAnchor(j, body, lx, ly) { return body.worldPoint(lx, ly); }
 
-// Solve one distance-style constraint (pin / weld anchor / cable) by applying
-// coincide (target 0); a cable only pulls once taut (target = rest length).
+// Solve one distance-style constraint (pin / weld anchor / cable) by driving
+// the anchors to the target: 0 for pin/weld, rest length for a taut cable.
 function solveDistance(j, world, h, { maxLen = Infinity } = {}) {
   const pa = worldAnchor(j, j.a, j.ax, j.ay);
   const pb = worldAnchor(j, j.b, j.bx, j.by);
@@ -51,7 +50,7 @@ function solveDistance(j, world, h, { maxLen = Infinity } = {}) {
   if (maxLen !== Infinity && dist < maxLen - .02) return 0;
   dx /= dist; dy /= dist;
   // No warm start: re-applying the previous substep's impulse froze the
-  // trebuchet arm (angVel .00 despite counterweight torque). The clamped
+  // trebuchet arm (angVel .00 despite counterweight torque).
   const va = j.a.velocityAt(pa.x, pa.y), vb = j.b.velocityAt(pb.x, pb.y);
   const rvx = vb.x - va.x, rvy = vb.y - va.y;
   const vn = rvx * dx + rvy * dy;
@@ -61,13 +60,11 @@ function solveDistance(j, world, h, { maxLen = Infinity } = {}) {
   const k = j.a.invMass + j.b.invMass + j.a.invInertia * rnA * rnA + j.b.invInertia * rnB * rnB;
   if (k <= 0) return 0;
   const target = maxLen !== Infinity ? maxLen : 0;
-  // Baumgarte bias, clamped: for a large positional error (a stretched
-  // 5 m/s corrects any realistic error within a few substeps.
+  // Baumgarte bias, clamped to 5 m/s: corrects any realistic error within a few substeps.
   const bias = Math.max(-5, Math.min(5, (WORLD.baumgarte / h) * (target - dist) * .5));
   const lambda = (-vn + bias) / k;
   j.a.applyImpulse(-lambda * dx, -lambda * dy, pa.x, pa.y);
   j.b.applyImpulse(lambda * dx, lambda * dy, pb.x, pb.y);
-  j.stepImpulse += lambda;
   const load = Math.abs(lambda);
   j.peakLoad = Math.max(j.peakLoad, load);
   j.maxPeak = Math.max(j.maxPeak, load);
@@ -97,16 +94,15 @@ export const JointSolver = {
         const load = Math.abs(impulse);
         j.peakLoad = Math.max(j.peakLoad, load);
         j.maxPeak = Math.max(j.maxPeak, load);
-        // Stress is a slowly-decaying running max (decayed once per step
-        // reads ~0 even under a 600 N·s load. The renderer reads j.stress
+        // Stress is a slowly-decaying running max, decayed once per step: per-substep decay would read ~0 even under a 600 N·s load.
         j.a.stress = Math.max(j.a.stress, j.stress);
         j.b.stress = Math.max(j.b.stress, j.stress);
       }
       return;
     }
     if (j.type === 'wheel' && j.motorSpeed !== 0) {
-      // Drive the wheel toward its target angular velocity. The reaction
-      // back, but in this engine the .25 reaction made the hauler rock on
+      // Drive the wheel toward its target angular velocity; the reaction on
+      // the chassis is skipped, since it made the hauler rock.
       const target = j.motorSpeed;
       const dv = target - j.b.angVel;
       const impulse = Math.max(-j.motorTorque * h, Math.min(j.motorTorque * h, dv * j.b.inertia));
@@ -141,7 +137,7 @@ export const JointSolver = {
         }
       }
     } else if (j.type === 'spring') {
-      // Springs are forces, applied once per substep in preStep — nothing to
+      // Springs are forces, applied once per substep in preStep — nothing to solve here.
       return;
     } else if (j.type === 'cable') {
       // Cable: free while slack, rigid once taut.
