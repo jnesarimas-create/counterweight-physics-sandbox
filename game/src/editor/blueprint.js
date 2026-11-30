@@ -67,7 +67,7 @@ export class Editor {
     }
     return best;
   }
-  // Move the ghost; returns whether the placement is legal (inside the build
+  // Move the ghost; returns whether the placement is legal (inside the build zone).
   moveGhost(wx, wy) {
     const node = this.nearestNode(wx, wy);
     let x = node ? node.x : this.snap(wx);
